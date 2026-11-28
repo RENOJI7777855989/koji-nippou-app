@@ -96,7 +96,8 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   check("③同じ業者名の2行は本日の作業では2行のまま（3人・2人）、工種の集計では5人", JSON.stringify(compare.works) === "[3,2]" && dashBy.get("塗装")?.today === 5 && sheetBy.get("塗装")?.O === 5);
   check("⑦工種未入力の1人はダッシュボードに「（工種未入力）」として出て、03-2では計にだけ入る（警告あり）", compare.dash.find((d) => d.label === "（工種未入力）")?.today === 1 && compare.warnings.some((w) => /工種が未入力/.test(w)), JSON.stringify(compare.warnings));
   check("⑧空き行は、その日に稼働した工種を先に使う（前の日の工種で埋まっていても、その日の工種は全部書く）", ["外壁シーリング", "外壁洗浄", "屋根洗浄", "外壁下地補修", "足場"].every((k) => sheetBy.get(k)?.O > 0));
-  check("⑧空き行に入らない前の日の工種は、書けないことを警告する（累計の計には入る）", compare.warnings.some((w) => /累計.*行が足りない/.test(w)), JSON.stringify(compare.warnings));
+  // 2026-11-28: 使っていない既存の工種名を空欄にして空き行に使うので、前の日の工種も業種の行に書ける（行が足りない警告は出ない）
+  check("⑧使っていない既存の工種名の行も空き行に使うので、前の日の工種（多能工・植栽工事など）も業種の行に書ける（行が足りない警告は出ない）", !compare.warnings.some((w) => /行が足りない/.test(w)) && ["多能", "植栽", "美装"].every((k) => sheetBy.get(k)?.P > 0), JSON.stringify(compare.warnings));
   check("会社様式の印刷用HTML（PDF）にも新しい工種が出る", ["外壁シーリング", "外壁洗浄", "屋根洗浄", "外壁下地補修"].every((k) => compare.pdfHtml.includes(`>${k}<`)));
 
   // 台帳: 計・累計・延労働時間（各頁の O51・O52・P51・P52）は業種の行の合計ではなく、ダッシュボードと同じ全体の人数＋社員（2026-10-25）
@@ -127,7 +128,7 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   const lp3 = ledger.pages[2];
   check("台帳: 行に入りきらない工種・工種未入力の人数も計に入る（業種の行の合計より多い）", lp3.ledger[0] > lp3.rowsSum && lp3.ledger[0] === lp3.dash[0], `計${lp3.ledger[0]}・行の合計${lp3.rowsSum}`);
   check("台帳: 計・延労働時間の4つのセルは値（数式を置き換え）、業種の行の累計の数式は残す", ledger.pages.every((p) => !p.formulaLeft) && ledger.rowFormulasKept);
-  check("台帳: 行に入りきらない工種は「業種の行には出していません（人数は計・累計に含めています）」と警告", ledger.warnings.some((w) => /業種の行には出していません（人数は計・累計に含めています）/.test(w)), JSON.stringify(ledger.warnings));
+  check("台帳: 使っていない既存の工種名の行も空き行に使うので、行が足りない警告は出ない（工種未入力の人数の警告は従来どおり）", !ledger.warnings.some((w) => /行が足りない/.test(w)), JSON.stringify(ledger.warnings));
 
   // 中央揃え（2026-10-25）: 点検項目（J7〜K39）・稼動人数表（M7〜P52）。状況（L列）・協力会社欄・分類の縦書きは変えない
   const align = await page.evaluate(async (ids) => {
@@ -162,7 +163,7 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   check("Excel（1日分）: 協力会社名（A列）・分類の縦書き・見出しの配置は様式のまま", ["A7", "I7", "I6", "M6", "O6"].every((r) => align.day[r] === align.tpl[r]), JSON.stringify(Object.fromEntries(["A7", "I7", "M7"].map((r) => [r, `${align.tpl[r]}→${align.day[r]}`]))));
   check("Excel（台帳・3日目の頁）も同じ位置が中央・協力会社欄の職種は左揃え、稼動人数表の職種（N111）は左揃え、協力会社名は変えない", ["J111", "O111", "P155", "L111", "C111", "D111"].every((r) => align.led3[r].startsWith("center/center")) && align.led3.B111.startsWith("left/center") && align.led3.N111.startsWith("left/center") && align.led3.A111 === align.ledTpl.A111, JSON.stringify({ out: align.led3, 原本: align.ledTpl }));
   const tdAlign = (h, label) => new RegExp(`text-align:${h};vertical-align:middle[^>]*>(<div[^>]*>)?<span>${label}</span>`).test(align.html.replace(/&quot;/g, '"'));
-  check("PDF（印刷用HTML）: 点検項目のセルは中央揃え、稼動人数表の職種のセルは左揃え", tdAlign("center", "安全朝礼・ＫＹ活動") && tdAlign("left", "鳶工事") && tdAlign("left", "土工事"));
+  check("PDF（印刷用HTML）: 点検項目のセルは中央揃え、稼動人数表の職種のセルは左揃え", tdAlign("center", "安全朝礼・ＫＹ活動") && tdAlign("left", "警備員") && tdAlign("left", "多能工"));
   // Excel の書式を PDF でも同じにする（2026-10-25）: 均等割付（表題・稼動人数・配置図）、下線（工事名・打合日・作業日・気温・天候）、配置「標準」の数値は右寄せ（予定・実績）
   const h = align.html.replace(/&quot;/g, '"');
   check("PDF: 均等割付のセル（表題・稼動人数・配置図）は文字を枠の幅いっぱいに並べる", ["安全衛生作業打合せ日誌", "稼動人数", "配置図"].every((t) => new RegExp(`text-align:justify;text-align-last:justify[^>]*>(<div[^>]*>)<span style="display:block;text-align:justify;text-align-last:justify[^"]*">${t}`).test(h)));

@@ -11,7 +11,7 @@ import { listSites, getSite } from "../sites.js";
 import { listReportsBySite, getReport, recordReportOutput, getPrintStatus, PRINT_STATUS_LABELS } from "../reports.js";
 import { listReportTemplates, listCompanyProfiles, generateReportOutput, resolveReportTemplateForSite } from "../report-output/index.js";
 import { escapeHtml } from "../utils.js";
-import { showView, showMessage } from "./common.js";
+import { showView, showMessage, withBusy } from "./common.js";
 import { waitFrameLoaded, printFrame, canSharePrintFile, sharePrintHtml, downloadPrintHtml, paperGuideOf, PRINT_NOT_OPENED_MESSAGE, PRINT_NOT_OPENED_MESSAGE_NO_SHARE } from "../printSupport.js";
 import { navigate } from "../router.js";
 import { confirmOutputWarnings } from "./output-warnings.js";
@@ -192,7 +192,7 @@ async function showPdfPreview(reportId) {
   return { html, warnings: warnings || [] };
 }
 
-previewBtn.addEventListener("click", async () => {
+previewBtn.addEventListener("click", () => withBusy(previewBtn, "プレビューを作成しています…", async () => {
   const siteId = siteSelect.value;
   const reportId = reportSelect.value;
   if (!siteId || !reportId) {
@@ -216,7 +216,7 @@ previewBtn.addEventListener("click", async () => {
   } catch (err) {
     showMessage(`プレビューの生成に失敗しました: ${err.message}`, true);
   }
-});
+}));
 
 generateBtn.addEventListener("click", async () => {
   const siteId = siteSelect.value;

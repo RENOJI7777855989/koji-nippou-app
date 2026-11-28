@@ -120,7 +120,7 @@ const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
   check("3 PDF出力（印刷画面でPDFに保存）を開くと最終出力日時がPDFとして記録され、印刷状態は変わらない", r1.lastOutputFormat === "pdf" && (r1.printCount || 0) === 0 && (await page.evaluate(() => window.__printCalls)) === 1);
 
   // ===== 4・5. 印刷 → 印刷済み =====
-  check("4(ボタン) 未印刷の日報のボタンは「印刷」", (await page.textContent("#reportPrintBtn")).trim() === "印刷");
+  check("4(ボタン) 未印刷の日報のボタンは「紙に印刷」（2026-11-28: PDFとの役割が分かる名前に）", (await page.textContent("#reportPrintBtn")).trim() === "紙に印刷");
   await page.click("#reportPrintBtn"); await page.waitForSelector("#reportPrintDialog[open]");
   await page.waitForFunction(() => document.getElementById("reportPrintFrame").contentDocument?.body?.innerText?.length > 0);
   await stubPrint(); await page.click("#reportPrintOpenBtn");
@@ -131,7 +131,7 @@ const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
   await page.click("#reportPrintOpenBtn"); await page.click("#reportPrintDoneBtn"); await page.waitForSelector("#reportPrintDialog:not([open])", { state: "attached" }); await page.waitForTimeout(200);
   r1 = await reportOf(saved.id);
   check("5 「紙に印刷できた」で印刷状態が「印刷済み」になり、最終印刷日時が記録される", r1.printStatus === "printed" && r1.printCount === 1 && !!r1.lastPrintedAt);
-  check("5 画面の状態表示も「印刷済み」・ボタンは「再印刷」に変わる", (await page.textContent("#reportOutputStatus")).includes("印刷済み") && (await page.textContent("#reportPrintBtn")).trim() === "再印刷");
+  check("5 画面の状態表示も「印刷済み」・ボタンは「再印刷」に変わる", (await page.textContent("#reportOutputStatus")).includes("印刷済み") && (await page.textContent("#reportPrintBtn")).trim() === "紙に再印刷");
 
   // ===== 6・7. 再印刷 =====
   await page.click("#reportPrintBtn"); await page.waitForSelector("#reportPrintDialog[open]");

@@ -2278,3 +2278,7 @@ body.has-restore-banner .report-quick-bar { top: 64px; }
 .vm-seal-name { width: 7em; min-height: 44px; font-size: 18px; }
 .vm-seal-actions button { min-height: 48px; margin: 0; }
 .vm-seal-sum { margin: 8px 0; color: #4a5568; }
+/* 月別の工事日報PDF（2026-11-28） */
+.monthly-pdf-months { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow: auto; margin: 8px 0; }
+.monthly-pdf-month { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: bold; }
+.monthly-pdf-month input { width: 22px; height: 22px; }

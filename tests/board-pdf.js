@@ -108,7 +108,7 @@ const pdfInfo = (page, pdf) => page.evaluate(async (b64) => {
   // ===== 1 PDF生成・A3横1ページ・ファイル名 =====
   await openBoard(page, ids);
   const btns = await page.$$eval("#siteDashboard .dash-actions button", (bs) => bs.map((b) => b.textContent.trim()));
-  check("「🖨 現場掲示をA3印刷」はそのまま、その隣に「📄 PDF保存・共有」", btns.includes("🖨 現場掲示をA3印刷") && btns.includes("📄 PDF保存・共有"), btns.join(" / "));
+  check("「🖨 現場掲示をA3印刷」はそのまま、その隣に「📄 PDF保存・共有」", btns.includes("🖨 現場掲示をA3印刷") && btns.includes("📄 現場掲示のPDF（保存・共有）"), btns.join(" / "));
   const html1 = await printHtml(page);
   const r1 = await makeAndShare(page);
   check("PDFを作成し、見本（PDFの画像）を表示・［共有］ボタンが出る", r1.ui.status.includes("作成しました") && r1.ui.shareShown && r1.ui.preview > 0, r1.ui.status);

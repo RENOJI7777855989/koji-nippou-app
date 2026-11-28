@@ -17,10 +17,11 @@ import { openReportPrintDialog } from "./report-print-dialog.js";
 import { openDayStatusDialog } from "./day-status-dialog.js";
 import { openDayPanel } from "./day-panel-dialog.js";
 import { escapeHtml } from "../utils.js";
-import { showView, showMessage } from "./common.js";
+import { showView, showMessage, withBusy } from "./common.js";
 import { navigate } from "../router.js";
 import { hasPermission, canAccessSite } from "../auth.js";
 import { openSealBulkDialog } from "./seal-bulk-dialog.js";
+import { openMonthlyPdfDialog } from "./monthly-pdf-dialog.js";
 
 const nameEl = document.getElementById("siteDetailName");
 const statusBadgeEl = document.getElementById("siteDetailStatusBadge");
@@ -357,10 +358,9 @@ function bulkTargets() {
   return [...shownReports].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
 }
 
-bulkExcelBtn.addEventListener("click", async () => {
+bulkExcelBtn.addEventListener("click", () => withBusy(bulkExcelBtn, "Excelを作成しています…", async () => {
   const targets = bulkTargets();
   if (!targets) return;
-  bulkExcelBtn.disabled = true;
   try {
     // 帳票に書けない内容（入りきらない作業行など）があれば、ダウンロードの前に確認する（日報ごとに日付つき。2026-11-01）
     const r = await exportReportsExcelZip(targets.map((t) => t.id), `${currentSite.name}_日報Excel_${targets[0].date}〜${targets[targets.length - 1].date}.zip`, { beforeDownload: (w) => confirmOutputWarnings(w, "ZIPを出力") });
@@ -370,10 +370,8 @@ bulkExcelBtn.addEventListener("click", async () => {
     await renderReportList();
   } catch (err) {
     showMessage(`一括出力に失敗しました: ${err.message}`, true);
-  } finally {
-    bulkExcelBtn.disabled = false;
   }
-});
+}));
 
 async function openBulkPrint(mode) {
   const targets = bulkTargets();
@@ -405,12 +403,12 @@ async function openBulkPrint(mode) {
   });
 }
 
-bulkPdfBtn.addEventListener("click", () => openBulkPrint("pdf"));
-bulkPrintBtn.addEventListener("click", () => openBulkPrint("print"));
+// 月別の工事日報PDF（2026-11-28）: 年月を選んで、1か月分＝1つのPDF
+document.getElementById("monthlyPdfBtn")?.addEventListener("click", (e) => withBusy(e.currentTarget, "日報を読み込んでいます…", () => openMonthlyPdfDialog({ site: currentSite })));
+bulkPdfBtn.addEventListener("click", () => withBusy(bulkPdfBtn, "工事日報PDFを準備しています…", () => openBulkPrint("pdf")));
+bulkPrintBtn.addEventListener("click", () => withBusy(bulkPrintBtn, "印刷用データを作成しています…", () => openBulkPrint("print")));
 
-ledgerExcelBtn.addEventListener("click", async () => {
-  ledgerExcelBtn.disabled = true;
-  showMessage("台帳を作成しています…");
+ledgerExcelBtn.addEventListener("click", () => withBusy(ledgerExcelBtn, "台帳Excelを作成しています…", async () => {
   try {
     const r = await exportSiteLedgerExcel(currentSite.id);
     const notes = r.warnings.length ? ` 注意: ${r.warnings.join(" ")}` : "";
@@ -418,24 +416,17 @@ ledgerExcelBtn.addEventListener("click", async () => {
     showMessage(`台帳Excelを出力しました（${r.firstDate}〜${r.lastDate}、${r.pageCount}頁・シート${r.sheetNames.length}枚、日報${r.placedCount}件）。${notes}`, r.warnings.length > 0, r.warnings.length ? 12000 : 3000);
   } catch (err) {
     showMessage(`台帳を出力できませんでした: ${err.message}`, true);
-  } finally {
-    ledgerExcelBtn.disabled = false;
   }
-});
+}));
 
-ledgerPrintBtn.addEventListener("click", async () => {
-  ledgerPrintBtn.disabled = true;
-  showMessage("台帳の印刷用データを作成しています…");
+ledgerPrintBtn.addEventListener("click", () => withBusy(ledgerPrintBtn, "台帳の印刷用データを作成しています…", async () => {
   let built;
   try {
     built = await buildSiteLedgerPrintHtml(currentSite.id);
   } catch (err) {
     showMessage(`台帳の印刷用データを作成できませんでした: ${err.message}`, true);
     return;
-  } finally {
-    ledgerPrintBtn.disabled = false;
   }
-  showMessage("");
   openReportPrintDialog({
     html: built.html,
     mode: "pdf",
@@ -443,7 +434,7 @@ ledgerPrintBtn.addEventListener("click", async () => {
     note: "台帳Excelと同じ内容を1日1頁で出力します。紙に印刷する場合も、この画面の印刷先でプリンターを選んでください（台帳の出力は日報ごとの印刷記録には残しません）。",
     warnings: built.warnings || []
   });
-});
+}));
 
 completeSiteBtn.addEventListener("click", async () => {
   if (!confirm(`「${currentSite.name}」を工事完了にしますか？\n\nこの現場の日報${allReports.length}件をすべて確定します。以後は日報の修正・追加ができなくなりますが、閲覧・検索・再出力はいつでもできます（データは削除されません）。\n確定の前に、必要ならExcel一括出力・PDF一括出力を行ってください。`)) return;

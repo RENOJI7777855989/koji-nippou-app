@@ -8,7 +8,7 @@
    ========================================================== */
 
 import { renderTemplateString } from "./xlsxTemplateEngine.js";
-import { assignTradeRowsForDay, buildTradeAttendanceWrites } from "./tradeAttendance.js";
+import { assignTradeRowsForDay, buildTradeAttendanceWrites, planTradeLayout } from "./tradeAttendance.js";
 import { patrolSlashApplies } from "../patrolChecklist.js";
 import { DAY_STATUSES, dayStatusOf } from "../dashboard/dailyFlow.js";
 import { expandRange } from "./xlsxAlign.js";
@@ -113,8 +113,16 @@ export function buildXlsxCellPlan(model, cfg) {
     // 作業なし・休工日の日報は、その日の人数に数えない（累計はそれまでの通常作業の日の合計）
     const todayCompanies = (model.report.dayStatus || "work") === "work" ? model.companies || [] : [];
     // 台帳は頁をまたいで同じ行にする割り当てを渡す。1日分は、その日に稼働した業種を先に空き行へ（assignTradeRowsForDay）
-    const assignment = model.attendance.assignment || assignTradeRowsForDay(trade, { todayCompanies, historyReports: model.attendance.historyReports || [] });
-    const r = buildTradeAttendanceWrites(trade, {
+    // 使っていない既存の工種名を空欄にして空き行に使う（2026-11-28。planTradeLayout。この現場の日報全体で決める＝どの日の出力も同じ並び）。
+    // 台帳は renderLedgerWorkbook.js が台帳全体で一度だけ空欄にする（ここでは割り当てだけを受け取る）
+    let tradeCfg = trade;
+    if (!model.attendance.assignment) {
+      const layout = planTradeLayout(trade, model.attendance.siteReports || model.attendance.historyReports || []);
+      tradeCfg = layout.cfg;
+      for (const cell of [...layout.clears, ...layout.categoryClears]) cellWrites.push({ cell, value: "", numeric: false });
+    }
+    const assignment = model.attendance.assignment || assignTradeRowsForDay(tradeCfg, { todayCompanies, historyReports: model.attendance.historyReports || [] });
+    const r = buildTradeAttendanceWrites(tradeCfg, {
       assignment,
       todayCompanies,
       historyReports: model.attendance.historyReports || [],

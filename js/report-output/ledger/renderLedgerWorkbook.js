@@ -27,7 +27,7 @@ import { WorkbookCalculator } from "./formulaCache.js";
 import { buildXlsxCellPlan } from "../xlsxCellPlan.js";
 import { applyDiagonalBorders } from "../xlsxDiagonal.js";
 import { applyAlignmentPlan, expandRange } from "../xlsxAlign.js";
-import { assignTradeRows, freeLabelWrites } from "../tradeAttendance.js";
+import { assignTradeRows, freeLabelWrites, planTradeLayout } from "../tradeAttendance.js";
 import { attendanceBreakdown } from "../../dashboard/attendanceBreakdown.js";
 import {
   renderTemplateString,
@@ -341,11 +341,22 @@ export async function renderLedgerWorkbook({ templateBuffer, mapping, site, entr
   const diagonalsBySheet = new Map(); // 巡回点検の欄の斜線（休工日・作業なし・事務作業日で点検記録が無い日の頁だけ）
   const pageCfgBase = mapping.page;
   // 稼動人数表の業種の行の割り当ては、台帳全体（全頁）で固定する（累計の数式が前頁の同じ行を参照するため）
-  const tradeAssignment = pageCfgBase.tradeAttendance
-    ? assignTradeRows(pageCfgBase.tradeAttendance, placements.filter(({ entry }) => (entry.model.report?.dayStatus || "work") === "work").map(({ entry }) => ({ date: entry.date, companies: entry.model.companies || [] })))
-    : null;
+  const workEntries = placements.filter(({ entry }) => (entry.model.report?.dayStatus || "work") === "work").map(({ entry }) => ({ date: entry.date, companies: entry.model.companies || [] }));
+  // 使っていない既存の工種名を空欄にして空き行に使う（2026-11-28。planTradeLayout。1日分の出力と同じ決まり）
+  const tradeLayout = pageCfgBase.tradeAttendance ? planTradeLayout(pageCfgBase.tradeAttendance, workEntries) : null;
+  const tradeAssignment = tradeLayout ? assignTradeRows(tradeLayout.cfg, workEntries) : null;
   // 空き行の業種名は台帳の最初の頁（先頭シートの1頁目）にだけ書く。2頁目以降は様式の数式が前の頁の業種名を映す
-  if (tradeAssignment) writesBySheet.get(sheetNames[0]).push(...freeLabelWrites(pageCfgBase.tradeAttendance, tradeAssignment));
+  if (tradeLayout) {
+    // 工種名も1頁目だけを空欄にする（2頁目以降・2枚目以降のシートは数式で映る）。分類（仮設工事・内装工事）は各頁に文字で入っているので全頁。
+    // 空欄にした行に書く業種名（freeLabelWrites）より先に入れる（同じセルは後の書き込みが残る）
+    writesBySheet.get(sheetNames[0]).push(...tradeLayout.clears.map((cell) => ({ cell, value: "", numeric: false })));
+    for (const name of sheetNames) {
+      const list = writesBySheet.get(name) || [];
+      for (let p = 0; p < profile.pagesPerSheet; p++) for (const cell of tradeLayout.categoryClears) list.push({ cell: shiftRef(cell, p * profile.pageRows), value: "", numeric: false });
+      writesBySheet.set(name, list);
+    }
+  }
+  if (tradeAssignment) writesBySheet.get(sheetNames[0]).push(...freeLabelWrites(tradeLayout.cfg, tradeAssignment));
   for (const { entry, sheetIndex, pageIndex } of placements) {
     const model = entry.model;
     const rowOffset = pageIndex * profile.pageRows;

@@ -379,7 +379,7 @@ function render(model) {
     <div class="dash-actions">
       ${canEdit ? `<button type="button" data-action="chorei" class="dash-chorei-btn">🗣 朝礼入力（今日の人数）</button><button type="button" data-action="diary">＋日誌</button><button type="button" data-action="deliveries" class="secondary-btn">🚚搬入・搬出</button><button type="button" data-action="companies" class="secondary-btn">👷業者</button>` : ""}
       <button type="button" data-action="print" class="secondary-btn">🖨 現場掲示をA3印刷</button>
-      <button type="button" data-action="pdf" class="secondary-btn">📄 PDF保存・共有</button>
+      <button type="button" data-action="pdf" class="secondary-btn">📄 現場掲示のPDF（保存・共有）</button>
     </div>`;
   root.hidden = false;
   // 日報カレンダーを監督管理タブの中へ移す（要素そのものを移すので、描画・クリックの処理はそのまま動く）

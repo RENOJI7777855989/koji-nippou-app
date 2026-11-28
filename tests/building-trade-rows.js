@@ -229,7 +229,7 @@ const VENDOR = "アオバ塗装工業", FOREMAN = "山田";
   seen.length = 0; dialogs.push(false); // 確認で「キャンセル」
   await page.click("#reportExcelBtn"); await page.waitForTimeout(1500);
   const conf = seen.find((d) => d.type === "confirm")?.message || "";
-  check("日報画面の Excel: 出力の前に、書けない行（15行目・16行目の棟／工種／業者・人数）と、稼動人数表に出せない業種を確認する", /15行目（A棟／塗装／協力16|15行目/.test(conf) && conf.includes("16行目") && conf.includes("協力15") && conf.includes("業種「") && conf.includes("日報のデータは消えていません"), conf.slice(0, 200));
+  check("日報画面の Excel: 出力の前に、書けない行（15行目・16行目の棟／工種／業者・人数）と、稼動人数表に出せない業種を確認する", /15行目（A棟／塗装／協力16|15行目/.test(conf) && conf.includes("16行目") && conf.includes("協力15") && !conf.includes("行が足りない") && conf.includes("日報のデータは消えていません"), conf.slice(0, 200));
   check("確認で出力をやめると、ダウンロードしない", !downloaded);
   page.off("download", onDl);
   await page.click("#reportPdfBtn"); await page.waitForFunction(() => document.getElementById("reportPrintDialog").open);

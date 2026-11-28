@@ -89,7 +89,7 @@ async function run(browserType, label) {
   check(`${label}: 台帳の印刷の枠でも、縮小のスクリプトが動く`, ledgerFit);
   await page.click("#reportPrintCloseBtn");
   await (await page.$('#siteDashboard button:has-text("現場掲示をA3印刷")')).click(); await page.waitForFunction(() => document.getElementById("reportPrintDialog").open); await page.waitForTimeout(1000); await page.click("#reportPrintCloseBtn");
-  const pdfBtn = await page.$('#siteDashboard button:has-text("PDF保存・共有")'); if (pdfBtn) { await pdfBtn.click(); await page.waitForTimeout(500); const make = await page.$("#boardPdfMakeBtn, #boardPdfDialog button:has-text(\"PDFを作成\")"); if (make) { await make.click(); await page.waitForTimeout(4000); } await page.keyboard.press("Escape"); }
+  const pdfBtn = await page.$('#siteDashboard button:has-text("現場掲示のPDF")'); if (pdfBtn) { await pdfBtn.click(); await page.waitForTimeout(500); const make = await page.$("#boardPdfMakeBtn, #boardPdfDialog button:has-text(\"PDFを作成\")"); if (make) { await make.click(); await page.waitForTimeout(4000); } await page.keyboard.press("Escape"); }
   // 帳票出力画面・バックアップ管理・積算の一覧
   await page.goto(`${BASE}#/report-output?siteId=${ids.site}&reportId=${ids.a}`); await page.waitForSelector("#view-report-output:not([hidden])"); await page.waitForTimeout(500);
   await page.selectOption("#outputFormatSelect", "pdf"); await page.dispatchEvent("#outputFormatSelect", "change"); await page.click("#outputPreviewBtn"); await page.waitForTimeout(1500);

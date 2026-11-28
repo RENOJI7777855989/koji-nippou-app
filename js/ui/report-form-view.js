@@ -20,7 +20,7 @@ import { createId, escapeHtml } from "../utils.js";
 import { createSignaturePad } from "../signature-pad.js";
 import { PATROL_CHECKLIST_ITEMS, PATROL_STATUS_OPTIONS } from "../patrolChecklist.js";
 import { hasPermission, canAccessSite } from "../auth.js";
-import { showView, showMessage } from "./common.js";
+import { showView, showMessage, withBusy } from "./common.js";
 import { navigate } from "../router.js";
 import { FLOW_KINDS, FLOW_STATUSES, DELIVERY_DIRECTIONS, DELIVERY_STATUSES, WORK_TIME_OPTIONS, directionOf, normalizeFlowRow, normalizeDeliveryRow, parseWorkHours, formatWorkHours, workMinutes, durationLabel, defaultWorkdayTimeline, isUntouchedDefaultFlowRow, normalizeScheduleRow, sortSchedule } from "../dashboard/dailyFlow.js";
 import { reportMissingDetails } from "../dashboard/siteDashboardModel.js";
@@ -1492,7 +1492,8 @@ function renderOutputPanel(report) {
   if (report.finalizedAt) parts.push("工事完了により確定済み（修正不可・再出力は可能）");
   if (isEditedAfterPrint(report)) parts.push(`<span class="status-badge status-warning">印刷後に内容が修正されています（紙が古い内容の可能性。再印刷を検討してください）</span>`);
   outputStatusEl.innerHTML = parts.join("　／　");
-  reportPrintBtn.textContent = status === "unprinted" ? "印刷" : "再印刷";
+  // ボタン名で役割を分ける（2026-11-28）: PDF は［工事日報PDFを出力］、紙は［紙に印刷］／［紙に再印刷］
+  reportPrintBtn.textContent = status === "unprinted" ? "紙に印刷" : "紙に再印刷";
   reportConfirmBtn.textContent = report.confirmedAt ? "確認済みを解除" : "内容を確認済みにする";
   reportConfirmBtn.hidden = !hasPermission("editReports");
 }
@@ -1548,11 +1549,11 @@ async function openPrint(mode) {
   });
 }
 
-reportPdfBtn.addEventListener("click", () => openPrint("pdf"));
-reportPrintBtn.addEventListener("click", async () => {
+reportPdfBtn.addEventListener("click", () => withBusy(reportPdfBtn, "工事日報PDFを準備しています…", () => openPrint("pdf")));
+reportPrintBtn.addEventListener("click", () => withBusy(reportPrintBtn, "印刷用データを作成しています…", async () => {
   const report = await getReport(editingReportId);
-  openPrint(getPrintStatus(report) === "unprinted" ? "print" : "reprint");
-});
+  await openPrint(getPrintStatus(report) === "unprinted" ? "print" : "reprint");
+}));
 
 reportConfirmBtn.addEventListener("click", async () => {
   const report = await getReport(editingReportId);

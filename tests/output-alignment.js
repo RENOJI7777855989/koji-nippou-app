@@ -41,7 +41,10 @@ const MEASURE = (texts) => Object.fromEntries(texts.map((text) => [text, [...doc
     const { PATROL_CHECKLIST_ITEMS } = await import("/js/patrolChecklist.js");
     const all = (v) => Object.fromEntries(PATROL_CHECKLIST_ITEMS.map((i) => [i.key, v]));
     const site = await createSite({ name: "配置の試験", startDate: "2026-09-01", endDate: "2026-09-03" });
-    const co = [{ companyId: "a", companyName: "サンプル工業", occupation: OCC, plannedWorkerCount: PLAN, actualWorkerCount: ACT, workContent: "外壁の作業", workHours: "08:00～17:00" }];
+    // 鳶工事・杭打工事の業者も入れる（2026-11-28: 使っていない既存の工種名は空欄になるため、左揃えを確かめる工種名を残す）
+    const co = [{ companyId: "a", companyName: "サンプル工業", occupation: OCC, plannedWorkerCount: PLAN, actualWorkerCount: ACT, workContent: "外壁の作業", workHours: "08:00～17:00" },
+      { companyId: "t1", companyName: "テスト鳶工業", occupation: "鳶工事", plannedWorkerCount: "1", actualWorkerCount: "1", workContent: "足場", workHours: "08:00～17:00" },
+      { companyId: "t2", companyName: "テスト基礎工業", occupation: "杭打工事", plannedWorkerCount: "1", actualWorkerCount: "1", workContent: "杭", workHours: "08:00～17:00" }];
     const d1 = stampNew({ siteId: site.id, date: "2026-09-01", dayStatus: "work", companies: co, patrolChecklist: { ...all("good"), qualificationCheck: "bad" }, patrolComment: "是正" });
     const d2 = stampNew({ siteId: site.id, date: "2026-09-02", dayStatus: "holiday", companies: [] });
     const d3 = stampNew({ siteId: site.id, date: "2026-09-03", dayStatus: "work", companies: co, patrolChecklist: all("good") });

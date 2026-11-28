@@ -46,7 +46,8 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
     const site = await createSite({ name: "出力前の確認の試験", startDate: "2026-10-01", endDate: "2026-12-31" });
     const row = (i, name, trade, n = "1") => ({ companyId: `c${i}`, companyName: name, occupation: trade, plannedWorkerCount: n, actualWorkerCount: n, workContent: "作業" });
     const mk = (date, companies, extra = {}) => createReport({ siteId: site.id, date, dayStatus: "work", weather: "晴れ", companies, ...extra });
-    const custom = Array.from({ length: 7 }, (_, i) => row(i, `協力${i + 1}`, `特殊作業${i + 1}`));
+    // 様式に無い工種を50（2026-11-28: 使っていない既存の工種名の行も空き行に使うようになったので、行が足りなくなるには多くの工種が要る）
+    const custom = Array.from({ length: 50 }, (_, i) => row(i, `協力${i + 1}`, `特殊作業${i + 1}`));
     await mk("2026-10-02", custom);
     const cumOnly = await mk("2026-10-03", [row(0, "アオバ塗装工業", "塗装", "2")]);
     const dlv = await mk("2026-10-04", [row(0, "アオバ塗装工業", "塗装", "1")], { deliveries: Array.from({ length: 4 }, (_, i) => ({ id: `d${i}`, direction: "in", time: `0${8 + i}:00`, item: `資材${i + 1}`, quantity: "1式", vendor: "イズミ足場工業", status: "plan" })) });

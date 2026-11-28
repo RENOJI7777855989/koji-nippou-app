@@ -24,9 +24,63 @@
 
 import { attendanceBreakdown } from "../dashboard/attendanceBreakdown.js";
 
-/** 空き行の業種名の書き込み（台帳の最初の頁用。行は頁の中の位置） */
+/** 空き行の業種名の書き込み（台帳の最初の頁用。行は頁の中の位置。列は空き行ごと＝分類の下の行は N 列） */
 export function freeLabelWrites(cfg, assignment) {
-  return [...assignment.byTrade.values()].filter((s) => s.free).map((s) => ({ cell: `${cfg.labelColumn}${s.row}`, value: s.label }));
+  return [...assignment.byTrade.values()].filter((s) => s.free).map((s) => ({ cell: `${s.col || cfg.labelColumn}${s.row}`, value: s.label }));
+}
+
+/** 空き行（{row, col}）の一覧。planTradeLayout で作った freeSlots があればそれ、無ければ様式の空き行（業種名の列） */
+const freeSlotsOf = (cfg) => (cfg.freeSlots ? cfg.freeSlots.map((s) => ({ ...s })) : (cfg.freeRows || []).map((row) => ({ row, col: cfg.labelColumn })));
+
+/* ----------------------------------------------------------
+   使っていない既存の工種名を空欄にして、空き行として使う（2026-11-28。利用者の指定）
+   ・「使っている」＝この現場の日報（通常作業の日・削除済みを除く。全期間）の工種のどれかが、その行の工種名と一致する
+     （表記ゆれは normalizeTrade でそろえる。今の当てはめと同じ決まり）。使っている工種名は残し、行も今までどおり。
+   ・使っていない工種名の行（M:N が結合された1行の工種）は、工種名（M と、結合の下に隠れた N）を空欄にし、空き行にする。
+   ・分類（縦書きの「仮設工事」M7:M10・「内装工事」M35:M39）の下の工種（N列）: 分類の中の工種が1つも使われていなければ、
+     分類の名前と下の工種名をすべて空欄にし、分類の行（N列に書く）を全部空き行にする。1つでも使っていれば分類と使っている
+     工種名は残し、使っていない工種名は空欄にするだけで空き行にはしない（別の工種が「仮設工事」などの分類の下に見えないように）。
+   ・社員・計・延労働時間・見出しは変えない。人数・累計・計・延労働時間の決まりは変えない。
+   ・空き行は行の番号の順（上から）に使う。様式の罫線・結合・行の高さ・印刷範囲は変えない（文字を空欄にするだけ）。
+   cfg.clearUnusedPresetLabels が無い様式は何もしない（従来どおり）。
+   ---------------------------------------------------------- */
+export function planTradeLayout(cfg, siteReports = []) {
+  if (!cfg || !cfg.clearUnusedPresetLabels) return { cfg, clears: [], categoryClears: [], clearedLabels: [], clearedCategories: [], keptLabels: (cfg?.rows || []).map((r) => r.label) };
+  const used = new Set();
+  for (const r of siteReports || []) for (const c of r.companies || []) { const k = normalizeTrade(c.occupation); if (k) used.add(k); }
+  const main = cfg.labelColumn;
+  const sub = cfg.subLabelColumn || main;
+  const groups = cfg.groups || [];
+  const groupOf = (row) => groups.find((g) => g.rows.includes(row)) || null;
+  const isUsed = (label) => used.has(normalizeTrade(label));
+  const groupUsed = new Map(groups.map((g) => [g, cfg.rows.some((x) => g.rows.includes(x.row) && isUsed(x.label))]));
+  const kept = [];
+  const clears = [];
+  const clearedLabels = [];
+  const free = (cfg.freeRows || []).map((row) => ({ row, col: main }));
+  for (const x of cfg.rows) {
+    if (isUsed(x.label)) { kept.push(x); continue; }
+    clearedLabels.push(x.label);
+    const g = groupOf(x.row);
+    if (g) {
+      clears.push(`${sub}${x.row}`);
+      if (!groupUsed.get(g)) free.push({ row: x.row, col: sub });
+    } else {
+      clears.push(`${main}${x.row}`);
+      if (sub !== main) clears.push(`${sub}${x.row}`);
+      free.push({ row: x.row, col: main });
+    }
+  }
+  const categoryClears = [];
+  const clearedCategories = [];
+  for (const g of groups) {
+    if (groupUsed.get(g)) continue;
+    categoryClears.push(`${main}${g.categoryRow}`);
+    clearedCategories.push(g.label || "");
+    for (const row of g.rows) if (!cfg.rows.some((x) => x.row === row)) free.push({ row, col: sub }); // 分類の中のもともと空いている行（N10）
+  }
+  free.sort((a, b) => a.row - b.row);
+  return { cfg: { ...cfg, rows: kept, freeSlots: free }, clears, categoryClears, clearedLabels, clearedCategories, keptLabels: kept.map((x) => x.label) };
 }
 
 /** 業種名の比較用（全角半角・空白・末尾の「工事」「工」「員」「作業」をそろえる） */
@@ -47,7 +101,7 @@ export function assignTradeRows(cfg, reports) {
   const byTrade = new Map();
   const overflow = [];
   const fixed = new Map(cfg.rows.map((r) => [normalizeTrade(r.label), r]));
-  const free = [...(cfg.freeRows || [])];
+  const free = freeSlotsOf(cfg);
   const ordered = [...reports].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   for (const r of ordered) {
     for (const c of r.companies || []) {
@@ -56,7 +110,7 @@ export function assignTradeRows(cfg, reports) {
       if (!key || byTrade.has(key)) continue;
       const hit = fixed.get(key);
       if (hit) byTrade.set(key, { row: hit.row, label: hit.label, free: false });
-      else if (free.length) byTrade.set(key, { row: free.shift(), label, free: true });
+      else if (free.length) { const s = free.shift(); byTrade.set(key, { row: s.row, col: s.col, label, free: true }); }
       else if (!overflow.includes(label)) overflow.push(label);
     }
   }
@@ -71,13 +125,13 @@ export function assignTradeRowsForDay(cfg, { todayCompanies = [], historyReports
   const byTrade = new Map();
   const overflow = [];
   const fixed = new Map(cfg.rows.map((r) => [normalizeTrade(r.label), r]));
-  const free = [...(cfg.freeRows || [])];
+  const free = freeSlotsOf(cfg);
   const b = attendanceBreakdown({ todayCompanies, historyReports });
   const ordered = [...b.trades.filter((t) => t.today > 0), ...b.trades.filter((t) => !t.today)];
   for (const t of ordered) {
     const hit = fixed.get(t.tradeKey);
     if (hit) byTrade.set(t.tradeKey, { row: hit.row, label: hit.label, free: false });
-    else if (free.length) byTrade.set(t.tradeKey, { row: free.shift(), label: t.label, free: true });
+    else if (free.length) { const s = free.shift(); byTrade.set(t.tradeKey, { row: s.row, col: s.col, label: t.label, free: true }); }
     else overflow.push(t.label);
   }
   return { byTrade, overflow };
@@ -125,7 +179,7 @@ export function buildTradeAttendanceWrites(cfg, { assignment, todayCompanies, hi
     const sum = total.get(key) || 0;
     const show = t > 0 || (cumulative && sum > 0);
     if (!show) continue;
-    if (slot.free && writeLabels) writes.push({ cell: col(cfg.labelColumn, slot.row), value: slot.label });
+    if (slot.free && writeLabels) writes.push({ cell: col(slot.col || cfg.labelColumn, slot.row), value: slot.label });
     if (t > 0) writes.push({ cell: col(cfg.countColumn, slot.row), value: t, numeric: true });
     if (cumulative && sum > 0) writes.push({ cell: col(cfg.cumulativeColumn, slot.row), value: sum, numeric: true });
   }

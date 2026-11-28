@@ -233,6 +233,11 @@
           <button type="button" id="bulkPdfBtn" class="secondary-btn">工事日報PDFを一括出力</button>
           <button type="button" id="bulkPrintBtn" class="secondary-btn">まとめて印刷</button>
         </div>
+        <h4>月別の工事日報PDF</h4>
+        <p class="app-subtitle">年月を選び、1か月分の工事日報を1つのPDF（A3横・日報1件＝1ページ・日付の順）にします。複数の月を選ぶと、月ごとに別のPDFになります。絞り込み・検索・一覧の月の選択には関係なく、この現場の日報が対象です（日報は変更しません）。</p>
+        <div class="toolbar">
+          <button type="button" id="monthlyPdfBtn" class="secondary-btn">📅 月別の工事日報PDF</button>
+        </div>
         <h4>工事期間の台帳（1冊）</h4>
         <p class="app-subtitle">会社指定様式の台帳シート（1～20・21～40…）に、工事開始日から終了日（未設定なら最後の日報の日）までを1日1頁で書き込みます。頁は日付で決まり、日報のない日（休工日）は空欄の頁になります。180日を超える場合はシートを自動で追加します。絞り込みに関係なく、この現場のすべての日報が対象です。</p>
         <div class="toolbar">
@@ -467,7 +472,7 @@
         <div class="toolbar">
           <button type="button" id="reportExcelBtn" class="secondary-btn">Excel出力</button>
           <button type="button" id="reportPdfBtn" class="secondary-btn">工事日報PDFを出力</button>
-          <button type="button" id="reportPrintBtn">印刷</button>
+          <button type="button" id="reportPrintBtn">紙に印刷</button>
           <button type="button" id="reportConfirmBtn" class="secondary-btn">内容を確認済みにする</button>
         </div>
         <p class="app-subtitle">内容に誤りがある場合は修正して保存してください（紙を紛失しても、ここからいつでも同じ帳票を再出力できます）。誤って登録した日報・重複して登録した日報は、画面の一番下の「この日報を削除」で1件ずつ削除できます。</p>
@@ -1352,6 +1357,24 @@
   </dialog>
 
   <!-- 現場掲示のPDF保存・共有（A3横・1ページ。js/ui/board-pdf.js） -->
+  <!-- 月別の工事日報PDF（js/ui/monthly-pdf-dialog.js。2026-11-28） -->
+  <dialog id="monthlyPdfDialog" class="day-status-dialog monthly-pdf-dialog">
+    <h3>月別の工事日報PDF（A3横・日報1件＝1ページ）</h3>
+    <div id="monthlyPdfMonths" class="monthly-pdf-months"></div>
+    <p id="monthlyPdfStatus" class="board-pdf-status" role="status"></p>
+    <p id="monthlyPdfWarnings" class="billing-warn" hidden></p>
+    <div class="day-panel-actions">
+      <button type="button" id="monthlyPdfMakeBtn">📄 PDFを作成</button>
+      <button type="button" id="monthlyPdfShareBtn" hidden>共有（ファイルに保存・プリントなど）</button>
+      <button type="button" id="monthlyPdfSaveBtn" class="secondary-btn" hidden>PDFを保存</button>
+    </div>
+    <p id="monthlyPdfNote" class="day-status-note"></p>
+    <p class="day-status-note">［工事日報PDFを作成（A3・1ページ）］と同じレイアウトです。PDFの文字は画像のため、選択・検索はできません。日報の出力の記録には残しません。</p>
+    <div class="form-actions">
+      <button type="button" id="monthlyPdfCloseBtn" class="secondary-btn">閉じる</button>
+    </div>
+  </dialog>
+
   <dialog id="boardPdfDialog" class="day-status-dialog board-pdf-dialog">
     <h3 id="boardPdfHeading">現場掲示のPDF（A3横・1ページ）</h3>
     <p id="boardPdfStatus" class="board-pdf-status"></p>
