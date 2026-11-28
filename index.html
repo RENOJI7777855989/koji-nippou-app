@@ -227,22 +227,25 @@
 
       <details class="report-bulk-panel" id="reportBulkPanel">
         <summary>まとめて出力・工事完了</summary>
-        <p class="app-subtitle">上の一覧の絞り込み・検索に合う日報を、<strong>月の選択に関係なく、すべての月の分</strong>まとめて出力します（月の選択は一覧の表示だけを絞ります）。紙を紛失した場合も、保存されている日報データから同じ帳票を作り直せます。</p>
+        <p class="app-subtitle">紙を紛失した場合も、保存されている日報データから同じ帳票を作り直せます。日報は変更しません。</p>
+        <h4>一覧の日報（検索・絞り込みの結果）</h4>
+        <p class="app-subtitle"><strong>上の一覧の検索・絞り込みに合う日報</strong>が対象です（一覧の月の選択には関係なく、すべての月の分）。</p>
         <div class="toolbar">
           <button type="button" id="bulkExcelBtn" class="secondary-btn">Excel一括出力（ZIP）</button>
-          <button type="button" id="bulkPdfBtn" class="secondary-btn">工事日報PDFを一括出力</button>
-          <button type="button" id="bulkPrintBtn" class="secondary-btn">まとめて印刷</button>
+          <button type="button" id="bulkPdfBtn" class="secondary-btn">工事日報PDF（一覧の日報を1つに）</button>
+          <button type="button" id="bulkPrintBtn" class="secondary-btn">まとめて紙に印刷</button>
         </div>
+        <p class="app-subtitle">［Excel一括出力（ZIP）］日報1件＝1つのExcelをZIPに。［工事日報PDF（一覧の日報を1つに）］一覧の日報を1つのPDF（A3横・日報1件＝1ページ）にして保存・共有。［まとめて紙に印刷］一覧の日報をプリンターで紙に印刷（PDFの保存ではありません。PDFが必要なときは左の工事日報PDFを使ってください）。</p>
         <h4>月別の工事日報PDF</h4>
-        <p class="app-subtitle">年月を選び、1か月分の工事日報を1つのPDF（A3横・日報1件＝1ページ・日付の順）にします。複数の月を選ぶと、月ごとに別のPDFになります。絞り込み・検索・一覧の月の選択には関係なく、この現場の日報が対象です（日報は変更しません）。</p>
+        <p class="app-subtitle">年月を選び、1か月分の工事日報を1つのPDF（A3横・日報1件＝1ページ・日付の順）にします。複数の月を選ぶと、月ごとに別のPDFになります。<strong>一覧の検索・絞り込み・月の選択には関係なく</strong>、選んだ年月のこの現場の日報がすべて対象です。</p>
         <div class="toolbar">
           <button type="button" id="monthlyPdfBtn" class="secondary-btn">📅 月別の工事日報PDF</button>
         </div>
-        <h4>工事期間の台帳（1冊）</h4>
-        <p class="app-subtitle">会社指定様式の台帳シート（1～20・21～40…）に、工事開始日から終了日（未設定なら最後の日報の日）までを1日1頁で書き込みます。頁は日付で決まり、日報のない日（休工日）は空欄の頁になります。180日を超える場合はシートを自動で追加します。絞り込みに関係なく、この現場のすべての日報が対象です。</p>
+        <h4>工事期間の台帳（1冊・台帳形式）</h4>
+        <p class="app-subtitle">工事日報PDFとは別の帳票（台帳形式）です。会社指定様式の台帳シート（1～20・21～40…）に、工事開始日から終了日（未設定なら最後の日報の日）までを1日1頁で書き込みます。頁は日付で決まり、日報のない日（休工日）は空欄の頁になります。180日を超える場合はシートを自動で追加します。絞り込みに関係なく、この現場のすべての日報が対象です。</p>
         <div class="toolbar">
           <button type="button" id="ledgerExcelBtn" class="secondary-btn">台帳Excel（工事期間1冊）</button>
-          <button type="button" id="ledgerPrintBtn" class="secondary-btn">台帳を印刷・PDF</button>
+          <button type="button" id="ledgerPrintBtn" class="secondary-btn">台帳PDF（台帳形式）</button>
         </div>
         <h4>工事完了</h4>
         <p class="app-subtitle">工事完了にすると、この現場の日報をすべて確定します（以後は修正・追加ができなくなりますが、閲覧・検索・再出力はいつでもできます。データは削除されません）。完了後にアーカイブすると現場一覧から隠れます（「アーカイブ済みを表示」でいつでも表示できます）。</p>
@@ -1193,6 +1196,7 @@
 
   <!-- 現場コピー用モーダル -->
   <dialog id="reportPrintDialog">
+    <button type="button" class="dialog-back-btn" data-back-for="reportPrintCloseBtn">← 戻る</button>
     <h3 id="reportPrintTitle">印刷</h3>
     <p id="reportPrintNote" class="app-subtitle"></p>
     <!-- 帳票に書けない内容の警告（入りきらない作業行・工種の行など。js/ui/output-warnings.js。2026-11-01） -->
@@ -1359,6 +1363,7 @@
   <!-- 現場掲示のPDF保存・共有（A3横・1ページ。js/ui/board-pdf.js） -->
   <!-- 月別の工事日報PDF（js/ui/monthly-pdf-dialog.js。2026-11-28） -->
   <dialog id="monthlyPdfDialog" class="day-status-dialog monthly-pdf-dialog">
+    <button type="button" class="dialog-back-btn" data-back-for="monthlyPdfCloseBtn">← 戻る</button>
     <h3>月別の工事日報PDF（A3横・日報1件＝1ページ）</h3>
     <div id="monthlyPdfMonths" class="monthly-pdf-months"></div>
     <p id="monthlyPdfStatus" class="board-pdf-status" role="status"></p>
@@ -1376,6 +1381,7 @@
   </dialog>
 
   <dialog id="boardPdfDialog" class="day-status-dialog board-pdf-dialog">
+    <button type="button" class="dialog-back-btn" data-back-for="boardPdfCloseBtn">← 戻る</button>
     <h3 id="boardPdfHeading">現場掲示のPDF（A3横・1ページ）</h3>
     <p id="boardPdfStatus" class="board-pdf-status"></p>
     <img id="boardPdfPreview" class="board-pdf-preview" alt="PDFの内容（縮小表示）" hidden>

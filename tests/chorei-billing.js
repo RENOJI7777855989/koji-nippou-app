@@ -1,6 +1,7 @@
 // 朝礼入力の「請求人工」（2026-11-15。架空データ・隔離したプロファイル）
 //   ・業者の行ごとに 今日の人数 と 請求人工 を入れる。保存先は既存の companies[].billingManDays（新しい項目は作らない）
-//   ・人数と請求人工は別の値（違ってよい）・小数2桁・空欄は未入力のまま（0にしない）・以前の版の manDays は変えなければそのまま
+//   ・人数と請求人工は別の値（違ってよい）・小数2桁・以前の版の manDays は変えなければそのまま
+//   ・2026-11-29（利用者の指定）: 請求人工が未入力の行は欄に 0 を入れて開き、［保存］で 0人工として保存する（入力済みの値はそのまま）
 //   ・合計の表示・作業人数（合計）に請求人工を足さない・再読み込みで残る・行の並べ替え後も同じ行（companyId）に結びつく
 //   ・現場掲示の画面・A3印刷（PDF保存も同じHTMLから作る）に請求人工が出ない
 //   ・iPad の縦・横（WebKit）で入力欄が画面に収まり押しやすい。iPad 実機は未確認
@@ -53,14 +54,16 @@ const saveChorei = async (page) => { await page.click("#choreiSaveBtn"); await p
   let rs = await rowsOf(page);
   check("1. 業者の行ごとに「今日の人数」と「請求人工」の入力欄がある（4行）", rs.length === 4 && (await page.$$(".chorei-row .chorei-billing")).length === 4 && (await page.textContent("#choreiTitle")).includes("請求人工"), JSON.stringify(rs));
   check("2. 以前の版の請求人工（manDays 1.5）は請求人工として表示", rs[2].billing === "1.5" && rs[2].bstate === "請求 1.5人工", JSON.stringify(rs[2]));
+  const note0 = await page.textContent(".chorei-zero-note").catch(() => "");
+  check("2b. 請求人工が未入力の行（空欄・欄なし）は欄に 0 を入れて開き、「0 を入れています。［保存］で 0人工として保存」と説明（入力済み・以前の版の値はそのまま）", rs[0].billing === "0" && rs[1].billing === "0" && rs[3].billing === "0" && rs[2].billing === "1.5" && /未入力の行（3行）は 0 を入れています/.test(note0), JSON.stringify({ rs: rs.map((x) => x.billing), note0 }));
 
   // 人数と請求人工を別々に入れる（小数・人数と違う値・空欄のまま・0）
   await page.fill(".chorei-row >> nth=0 >> .chorei-count", "3"); await page.fill(".chorei-row >> nth=0 >> .chorei-billing", "2.75");
-  await page.fill(".chorei-row >> nth=1 >> .chorei-count", "4"); // 請求人工は空欄のまま
+  await page.fill(".chorei-row >> nth=1 >> .chorei-count", "4"); // 請求人工は初期値の 0 のまま
   await page.fill(".chorei-row >> nth=3 >> .chorei-count", "1"); await page.fill(".chorei-row >> nth=3 >> .chorei-billing", "0");
   await page.waitForTimeout(150);
   const prog = await page.textContent("#choreiProgress");
-  check("3. 合計: 今日の人数（3+4+2+1=10人）と請求人工（2.75+1.5+0=4.25人工）を別々に表示", /今日の人数 10人/.test(prog) && /請求人工 4\.25人工/.test(prog) && /請求人工 入力済み 3／4行/.test(prog), prog);
+  check("3. 合計: 今日の人数（3+4+2+1=10人）と請求人工（2.75+1.5+0=4.25人工）を別々に表示", /今日の人数 10人/.test(prog) && /請求人工 4\.25人工/.test(prog) && /請求人工 入力済み 4／4行/.test(prog), prog);
 
   // 誤った値は保存しない
   await page.fill(".chorei-row >> nth=1 >> .chorei-billing", "1.234"); await page.click("#choreiSaveBtn"); await page.waitForTimeout(300);
@@ -79,7 +82,7 @@ const saveChorei = async (page) => { await page.click("#choreiSaveBtn"); await p
   // 再読み込みで残る
   await page.reload(); await openDash(page, ids); await openChorei(page);
   rs = await rowsOf(page);
-  check("10. 再読み込みして開き直しても、人数・請求人工（小数）が残る", rs[0].count === "3" && rs[0].billing === "2.75" && rs[1].billing === "" && rs[1].bstate === "請求 未入力" && rs[3].billing === "0", JSON.stringify(rs));
+  check("10. 再読み込みして開き直しても、人数・請求人工（小数）が残る", rs[0].count === "3" && rs[0].billing === "2.75" && rs[1].billing === "0" && rs[1].bstate === "請求 0人工" && rs[3].billing === "0", JSON.stringify(rs));
   await page.click("#choreiCloseBtn");
 
   // 日報画面にも同じ値
@@ -94,7 +97,7 @@ const saveChorei = async (page) => { await page.click("#choreiSaveBtn"); await p
   check("12. 行の順番が変わっても、請求人工は同じ業者の行に表示", rs[0].vendor === "ウエノ建設" && rs[0].billing === "0" && rs[3].vendor === "アオバ塗装工業" && rs[3].billing === "2.75", JSON.stringify(rs.map((x) => [x.vendor, x.billing])));
   await page.fill(".chorei-row >> nth=3 >> .chorei-billing", "3.5"); await saveChorei(page);
   r = await getR();
-  check("13. 並べ替え後に直した請求人工は、その業者（アオバ塗装工業）の行にだけ保存", r.companies.find((x) => x.companyId === "a1").billingManDays === "3.5" && r.companies.find((x) => x.companyId === "u1").billingManDays === "0" && r.companies.find((x) => x.companyId === "e1").billingManDays === "");
+  check("13. 並べ替え後に直した請求人工は、その業者（アオバ塗装工業）の行にだけ保存", r.companies.find((x) => x.companyId === "a1").billingManDays === "3.5" && r.companies.find((x) => x.companyId === "u1").billingManDays === "0" && r.companies.find((x) => x.companyId === "e1").billingManDays === "0");
 
   // 現場掲示の画面・A3印刷に請求人工が出ない
   await openDash(page, ids);

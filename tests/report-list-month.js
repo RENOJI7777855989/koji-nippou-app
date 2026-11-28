@@ -82,7 +82,9 @@ const listState = (page) => page.evaluate(() => ({
   await page.click("#bulkPrintBtn"); await page.waitForFunction(() => document.getElementById("reportPrintDialog").open, null, { timeout: 30000 });
   const title = await page.textContent("#reportPrintTitle"); await page.click("#reportPrintCloseBtn");
   check("まとめて印刷の対象は月の選択（9月）に関係なく、全6件（2026-08-10〜2026-10-20）", /6件: 2026-08-10〜2026-10-20/.test(title), title);
-  check("まとめて出力の説明に「月の選択に関係なく、すべての月の分」", (await page.textContent("#reportBulkPanel")).includes("月の選択に関係なく、すべての月の分"));
+  // 2026-11-29: 説明文を整理（一覧の検索・絞り込みが対象のボタンと、月別PDFを分けて説明）
+  const bulkText = await page.textContent("#reportBulkPanel");
+  check("まとめて出力の説明に「一覧の検索・絞り込みに合う日報」「月の選択には関係なく、すべての月の分」、月別PDFは「検索・絞り込み・月の選択には関係なく」", bulkText.includes("一覧の検索・絞り込みに合う日報") && bulkText.includes("月の選択には関係なく、すべての月の分") && bulkText.includes("一覧の検索・絞り込み・月の選択には関係なく"));
 
   check("月の切り替え・日報を開く・まとめて印刷の後も、日報のデータは変わらない", (await snap()) === before);
 

@@ -2,6 +2,16 @@
    画面共通のUI部品（ビュー切り替え・メッセージ表示）
    ========================================================== */
 
+/* 印刷・PDF のダイアログのいちばん上の［← 戻る］（2026-11-29。利用者の指定）: 下の［閉じる］と同じ動き（同じボタンを押す）。
+   プレビューの下までスクロールしなくても戻れるように、上に固定して表示する（style.css の .dialog-back-btn） */
+document.addEventListener("click", (e) => {
+  const back = e.target.closest?.(".dialog-back-btn[data-back-for]");
+  if (!back) return;
+  const target = document.getElementById(back.dataset.backFor);
+  if (target) target.click();
+  else back.closest("dialog")?.close();
+});
+
 export function showView(viewId) {
   document.querySelectorAll(".view").forEach((el) => {
     el.hidden = el.id !== viewId;

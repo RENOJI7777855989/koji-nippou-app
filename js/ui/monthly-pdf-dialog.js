@@ -3,7 +3,7 @@
    ・年月を選ぶ（日報がある月だけを並べる。複数選べる）。1か月分＝1つのPDF、複数の月は月ごとに別のPDF。
    ・PDFは［工事日報PDFを作成（A3・1ページ）］と同じ作り方（company-pdf.js の buildCompanyOnePagePdf。会社指定様式の
      紙面を1日報1ページの画像にする）。レイアウト・用紙・向きは今の工事日報PDFのまま。日付の順（reportMonthly.js）。
-   ・会社指定様式が無い月は作らず、理由を出す（アプリ独自のレイアウトの日報は［まとめて印刷］で印刷・PDFにする）。
+   ・会社指定様式が無い月は作らず、理由を出す（アプリ独自のレイアウトの日報は［まとめて紙に印刷］で印刷する）。
    ・作ったPDFは［共有］（全部を共有メニューへ）か［保存］（1件ならPDF、2件以上ならZIP）。
    ・日報は読むだけで、何も書き込まない（出力の記録＝日報の出力履歴にも書かない）。
    ========================================================== */
@@ -87,7 +87,7 @@ makeBtn?.addEventListener("click", async () => {
       const m = targets[i];
       statusEl.textContent = `PDFを作成しています…（${i + 1}／${targets.length}: ${m.label}・日報 ${m.reports.length}件）`;
       const built = await buildReportsPrintHtml(m.reports.map((r) => r.id), `${my.site.name} 工事日報 ${m.label}`);
-      if (!built.usedCompanyTemplate) { problems.push(`${m.label}: 会社指定様式が見つからない日報があるため、PDFを作れませんでした（［まとめて印刷］で印刷・PDFにしてください）。`); continue; }
+      if (!built.usedCompanyTemplate) { problems.push(`${m.label}: 会社指定様式が見つからない日報があるため、PDFを作れませんでした（［まとめて紙に印刷］で印刷するか、ブラウザの印刷画面からPDFにしてください）。`); continue; }
       for (const w of built.warnings) warnings.push(`${m.label} ${w}`);
       const { file, pages } = await buildCompanyOnePagePdf(built.html, monthlyPdfBaseName(my.site.name, m.month));
       made.push({ file, pages, label: m.label, count: m.reports.length });

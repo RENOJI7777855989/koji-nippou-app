@@ -151,7 +151,8 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   await page.locator("#choreiBody .chorei-count").first().fill("4");
   await page.click("#choreiSaveBtn"); await page.waitForTimeout(500);
   r28 = await get(ids.d28);
-  check("17 朝礼入力で実績人数を変えても請求人工は変わらない（請求人工入力でも実績人数は変えない）", r28.companies[0].actualWorkerCount === "4" && r28.companies.map((c) => c.billingManDays).join(",") === "3,0,3.75,");
+  // 2026-11-29: 朝礼入力は請求人工が未入力の行に 0 を入れて開くので、保存すると未入力だった最後の行は 0人工になる（入力済みの 3・0・3.75 は変えない）
+  check("17 朝礼入力で実績人数を変えても入力済みの請求人工は変わらない（未入力だった行は朝礼入力の初期値 0 で保存）（請求人工入力でも実績人数は変えない）", r28.companies[0].actualWorkerCount === "4" && r28.companies.map((c) => c.billingManDays).join(",") === "3,0,3.75,0", r28.companies.map((c) => c.billingManDays).join(","));
   check("別の現場の日報は変わらない", JSON.stringify(await get(ids.otherSite)) === otherBefore);
 
   // ===== 16 バックアップ・復元 =====
@@ -164,7 +165,7 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   await p3.goto(`${BASE}#/backup`); await restoreViaUi(p3, zipPath); // 新しい復元の流れ（検査→復元前のバックアップ→一括適用）
   await waitForAsync(p3, async (id) => !!(await (await import("/js/db.js")).dbGet("reports", id)), ids.o01a, { timeout: 20000 });
   const restored = await p3.evaluate(async ([a, b, s]) => { const { dbGet } = await import("/js/db.js"); return { a: (await dbGet("reports", a)).companies.map((c) => c.billingManDays).join(","), b: (await dbGet("reports", b)).companies[0].billingManDays, st: (await dbGet("sites", s)).billingMonths["2026-09"].vendors["エノキ建装工業"].status }; }, [ids.d28, ids.o01a, ids.siteId]);
-  check("16 バックアップから別の端末に復元しても、請求人工（9月・10月）と請求状況はそのまま", restored.a === "3,0,3.75," && restored.b === "5" && restored.st === "none", JSON.stringify(restored));
+  check("16 バックアップから別の端末に復元しても、請求人工（9月・10月）と請求状況はそのまま", restored.a === "3,0,3.75,0" && restored.b === "5" && restored.st === "none", JSON.stringify(restored));
   await ctx2.close();
 
   check("ページエラーが無い", errors.length === 0, errors.slice(0, 2).join(" / "));

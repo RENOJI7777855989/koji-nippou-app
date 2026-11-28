@@ -150,8 +150,10 @@ const htmlOf = (page, id) => page.evaluate(async (reportId) => {
   const t1 = s1[0].text;
   check("12. 保存した値（2.75）がPDFの元に入り、保存前の値（2.5）は無い・改称した業者名の行に 2.75", t1.includes("アオバ塗装工業（改称）") && /アオバ塗装工業（改称） 塗装 3人 2\.75人工/.test(t1) && !/2\.5人工/.test(t1), t1.slice(0, 400));
   check("13. 上部に帳票名・工事名・工事番号・対象日（2026年9月15日（火））", ["業者別稼働・請求人工一覧", "照合の確認現場", "K-2026-15", "2026年9月15日（火）"].every((w) => t1.includes(w)));
-  check("14. 合計の行: 稼働人数 18人・請求人工 9.8人工（保存後の値）。注記に未入力・要確認の件数と「合計に含めていません」", /合計（8行） 18人 9\.8人工/.test(t1) && /稼働人数: 入力済み 7／8行・未入力 1行（合計に含めていません）/.test(t1) && /請求人工: 入力済み 5／8行・未入力 2行・要確認 1行（合計に含めていません。未入力を0人工として扱っていません）/.test(t1), (t1.match(/合計（.{0,40}/) || [""])[0]);
-  check("15. 未入力は「未入力」、決まりに合わない値は「要確認（1e2）」と表示（0と表示しない）", /エノキ建装 内装 未入力 未入力/.test(t1) && /イズミ足場工業 足場 4人 未入力/.test(t1) && t1.includes("要確認（1e2）"));
+  check("14. 合計の行: 稼働人数 18人・請求人工 9.8人工（保存後の値。2026-11-29 から朝礼入力で保存すると未入力だった請求人工は 0人工）。注記に未入力・要確認の件数と「合計に含めていません」", /合計（8行） 18人 9\.8人工/.test(t1) && /稼働人数: 入力済み 7／8行・未入力 1行（合計に含めていません）/.test(t1) && /請求人工: 入力済み 7／8行・要確認 1行（合計に含めていません。未入力を0人工として扱っていません）/.test(t1), (t1.match(/合計（.{0,40}/) || [""])[0] + " / " + (t1.match(/請求人工: 入力済み.{0,60}/) || [""])[0]);
+  // 朝礼入力で保存した後は、未入力だった請求人工は 0人工（2026-11-29）。帳票の「未入力」の表示は、保存前の日報（m1）の印刷用HTMLで確かめる
+  const t0 = m1.html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  check("15. 未入力は「未入力」、決まりに合わない値は「要確認（1e2）」と表示（0と表示しない）。朝礼入力で保存した後は、未入力だった請求人工は 0人工・人数の未入力は「未入力」のまま", /エノキ建装 内装 未入力 未入力/.test(t0) && /イズミ足場工業 足場 4 人 未入力/.test(t0) && /エノキ建装 内装 未入力 0\s?人工/.test(t1) && /イズミ足場工業 足場 4人 0\s?人工/.test(t1) && t1.includes("要確認（1e2）"), (t0.match(/エノキ建装.{0,20}/) || [""])[0] + " / " + (t1.match(/エノキ建装.{0,20}/) || [""])[0]);
   check("16. 日本語の字形が描かれている（字形の無い文字と幅が違う）・表の文字が欄からはみ出さない・紙面の外に出ない（A4横の余白の内側 277×190mm）", s1[0].glyph.ink > 100 && s1[0].glyph.vsTofu > 1000 && s1[0].glyph.vsOther > 1000 && s1[0].over.length === 0 && s1[0].outside.length === 0 && s1[0].mm[0] === 277 && s1[0].mm[1] === 190, JSON.stringify({ g: s1[0].glyph, over: s1[0].over, out: s1[0].outside, mm: s1[0].mm }));
   // PDFの画像は印刷用HTMLの紙面から作ったもの（アプリと同じ処理で作った画像と一致）
   const same = await page.evaluate(async (h) => { const { renderSheetsHtmlToJpegs } = await import("/js/ui/board-pdf.js"); return (await renderSheetsHtmlToJpegs(h)).length; }, m1b.html);
@@ -176,7 +178,11 @@ const htmlOf = (page, id) => page.evaluate(async (reportId) => {
   const sumCents = m2.rows.reduce((s, r) => s + (r[5] === "ok" ? Math.round(Number(r[6]) * 100) : 0), 0);
   check("22. 複数ページでも合計＝全ページの業者の行の合計（人数・請求人工それぞれ）", m2.totals.count === sumCount && Math.round(Number(m2.totals.billing) * 100) === sumCents && s2[2].text.includes(`${sumCount}人`) && s2[2].text.includes(`${m2.totals.billing}人工`), JSON.stringify({ c: m2.totals.count, b: m2.totals.billing }));
   check("23. 複数ページのどのページも文字が欄からはみ出さず、紙面の外に出ない", s2.every((s) => s.over.length === 0 && s.outside.length === 0), JSON.stringify(s2.map((s) => [s.over, s.outside])));
+  // 2026-11-29: 請求人工が未入力の行は 0 を入れて開くので、PDFの前に［保存］する（保存していない値ではPDFを作らない）
   await openDash(page, ids, D2); await openChorei(page);
+  await page.click("#choreiSaveBtn"); await page.waitForFunction(() => !document.getElementById("choreiDialog").open); await page.waitForTimeout(300);
+  const afterSave2 = await snap();
+  await openChorei(page);
   const r2 = await makePdf(page);
   const p2 = await pdfPages(page, r2.pdf);
   p2.forEach((p, i) => fs.writeFileSync(path.join(OUT, `daily-billing-40rows-p${i + 1}.png`), Buffer.from(p.png, "base64")));
@@ -194,8 +200,8 @@ const htmlOf = (page, id) => page.evaluate(async (reportId) => {
   // ===== 影響が無いこと =====
   const after = await snap();
   const pick = (json, id) => JSON.parse(json).find((x) => x[0] === id);
-  const b1 = pick(before, ids.r1), a1 = pick(after, ids.r1), b2 = pick(before, ids.r2), a2 = pick(after, ids.r2);
-  check("26. PDFの作成・印刷では日報を書き換えない（40行の日報は更新日時も中身も同じ。1日目は朝礼入力で保存した 1行（a2）だけが変わる）", a2[1] === b2[1] && JSON.stringify(a2[2]) === JSON.stringify(b2[2]) && a1[2].filter((c, i) => JSON.stringify(c) !== JSON.stringify(b1[2][i])).map((c) => c.companyId).join() === "a2");
+  const b1 = pick(before, ids.r1), a1 = pick(after, ids.r1), b2 = pick(afterSave2, ids.r2), a2 = pick(after, ids.r2);
+  check("26. PDFの作成・印刷では日報を書き換えない（40行の日報は朝礼入力で保存した後と更新日時も中身も同じ。1日目は朝礼入力で保存した行（直した a2、未入力で初期値 0 の i1・e1）だけが変わる）", a2[1] === b2[1] && JSON.stringify(a2[2]) === JSON.stringify(b2[2]) && a1[2].filter((c, i) => JSON.stringify(c) !== JSON.stringify(b1[2][i])).map((c) => c.companyId).join() === "a2,i1,e1");
   await openDash(page, ids, D1);
   await page.click("#siteDashboard .dash-tab[data-tab=board]"); await page.waitForTimeout(300);
   const board = await page.$eval("#siteDashboard [data-panel=board]", (el) => el.textContent);
@@ -216,6 +222,7 @@ const htmlOf = (page, id) => page.evaluate(async (reportId) => {
     await p2w.goto(BASE); await p2w.waitForSelector("#view-site-list:not([hidden])");
     const i2 = await seed(p2w);
     await openDash(p2w, i2, D2); await openChorei(p2w);
+    await p2w.tap("#choreiSaveBtn"); await p2w.waitForFunction(() => !document.getElementById("choreiDialog").open); await p2w.waitForTimeout(300); await openChorei(p2w);
     const btn = await p2w.$eval("#choreiPdfBtn", (b) => { const r = b.getBoundingClientRect(); return { h: r.height, right: r.right, w: window.innerWidth }; });
     await p2w.tap("#choreiPdfBtn");
     await p2w.waitForFunction(() => document.getElementById("boardPdfDialog").open && /作成しました|作成できませんでした/.test(document.getElementById("boardPdfStatus").textContent), null, { timeout: 60000 });

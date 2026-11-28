@@ -93,8 +93,9 @@ const D = "2026-09-15";
   const act = after.companies.map((c) => c.actualWorkerCount);
   check("保存: 日報の実績人数（companies[].actualWorkerCount）に 4・3・0・3・5・未入力（空欄）", act.join("|") === "4|3|0|3|5|", act.join("|"));
   check("予定人数は書き換えない", after.companies.map((c) => c.plannedWorkerCount).join() === before.companies.map((c) => c.plannedWorkerCount).join());
-  check("請求人工は書き換えない（5・空・空・4.5・空・空のまま）", after.companies.map((c) => c.billingManDays).join() === before.companies.map((c) => c.billingManDays).join());
-  const strip = (r) => JSON.stringify({ ...r, companies: r.companies.map((c) => ({ ...c, actualWorkerCount: undefined })), workerCountTotal: undefined, updatedAt: undefined, version: undefined, lastEditedAt: undefined, updatedByUserId: undefined, updatedByUserName: undefined });
+  // 2026-11-29（利用者の指定）: 請求人工が未入力の行は 0 を入れて開くので、保存すると 0人工になる。入力済みの値（5・4.5）は変えない
+  check("請求人工: 入力済みの値（5・4.5）は変えず、未入力だった行は初期値の 0 で保存（5・0・0・4.5・0・0）", after.companies.map((c) => c.billingManDays).join() === before.companies.map((c) => (String(c.billingManDays ?? "").trim() === "" ? "0" : c.billingManDays)).join(), after.companies.map((c) => c.billingManDays).join());
+  const strip = (r) => JSON.stringify({ ...r, companies: r.companies.map((c) => ({ ...c, actualWorkerCount: undefined, billingManDays: undefined })), workerCountTotal: undefined, updatedAt: undefined, version: undefined, lastEditedAt: undefined, updatedByUserId: undefined, updatedByUserName: undefined });
   check("ほかの項目（業者・工種・作業時間・作業内容・巡回点検・連絡事項など）は変わらない", strip(after) === strip(before));
   check("作業人数（合計）は実績人数の合計 15人", after.workerCountTotal === "15", after.workerCountTotal);
   check("新しい人数データ（朝礼専用の保存先）は作らない（日報の項目だけ）", !Object.keys(after).some((k) => /chorei/i.test(k)));
@@ -114,7 +115,7 @@ const D = "2026-09-15";
   // ===== 日報画面 =====
   await page.goto(`${BASE}#/sites/${ids.siteId}/report/${ids.reportId}`); await page.waitForSelector("#view-report-form:not([hidden])"); await page.waitForTimeout(400);
   const formVals = await page.$$eval(".company-row", (rs2) => rs2.map((r) => `${r.querySelector(".actualWorkerCount").value}/${r.querySelector(".plannedWorkerCount").value}/${r.querySelector(".billingManDays").value}`));
-  check("通常の日報画面にも実績人数が出る（予定・請求人工はそのまま）、作業人数（合計）15", formVals.join() === "4/3/5,3/2/,0//,3/4/4.5,5/5/,/3/" && (await page.inputValue("#workerCountTotal")) === "15", formVals.join(" "));
+  check("通常の日報画面にも実績人数が出る（予定はそのまま・請求人工は朝礼入力で保存した値）、作業人数（合計）15", formVals.join() === "4/3/5,3/2/0,0//0,3/4/4.5,5/5/0,/3/0" && (await page.inputValue("#workerCountTotal")) === "15", formVals.join(" "));
   // 日報画面で他の項目を入れて保存しても実績人数はそのまま
   await page.fill("#remarks", "朝礼のあと連絡事項を入力"); await page.click("#reportSaveBtn"); await page.waitForSelector("#view-site-detail:not([hidden])");
   const after2 = await getR();

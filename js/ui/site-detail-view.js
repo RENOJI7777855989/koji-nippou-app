@@ -386,7 +386,7 @@ async function openBulkPrint(mode) {
   openReportPrintDialog({
     html: built.html,
     mode,
-    title: `${mode === "pdf" ? "PDF一括出力" : "まとめて印刷"}（${targets.length}件: ${targets[0].date}〜${targets[targets.length - 1].date}）`,
+    title: `${mode === "pdf" ? "工事日報PDF（一覧の日報を1つに）" : "まとめて紙に印刷"}（${targets.length}件: ${targets[0].date}〜${targets[targets.length - 1].date}）`,
     note: built.usedCompanyTemplate ? "会社指定様式のレイアウトで、1日報1ページで出力します。" : "会社指定様式が見つからない日報があるため、アプリ独自のレイアウトで出力します。",
     warnings: built.warnings, // 日報ごとの、帳票に書けない内容（日付つき）
     // すべて会社指定様式のときだけ、1日報1ページのPDF（A3）も作れる（アプリ独自のレイアウトの日報が混ざると、その日報が抜けるため出さない）
@@ -406,7 +406,7 @@ async function openBulkPrint(mode) {
 // 月別の工事日報PDF（2026-11-28）: 年月を選んで、1か月分＝1つのPDF
 document.getElementById("monthlyPdfBtn")?.addEventListener("click", (e) => withBusy(e.currentTarget, "日報を読み込んでいます…", () => openMonthlyPdfDialog({ site: currentSite })));
 bulkPdfBtn.addEventListener("click", () => withBusy(bulkPdfBtn, "工事日報PDFを準備しています…", () => openBulkPrint("pdf")));
-bulkPrintBtn.addEventListener("click", () => withBusy(bulkPrintBtn, "印刷用データを作成しています…", () => openBulkPrint("print")));
+bulkPrintBtn.addEventListener("click", () => withBusy(bulkPrintBtn, "紙に印刷する印刷用データを作成しています…", () => openBulkPrint("print")));
 
 ledgerExcelBtn.addEventListener("click", () => withBusy(ledgerExcelBtn, "台帳Excelを作成しています…", async () => {
   try {
@@ -430,7 +430,7 @@ ledgerPrintBtn.addEventListener("click", () => withBusy(ledgerPrintBtn, "台帳�
   openReportPrintDialog({
     html: built.html,
     mode: "pdf",
-    title: `台帳の印刷・PDF（${built.firstDate}〜${built.lastDate}、${built.printPageCount}頁）`,
+    title: `台帳PDF（台帳形式。${built.firstDate}〜${built.lastDate}、${built.printPageCount}頁）`,
     note: "台帳Excelと同じ内容を1日1頁で出力します。紙に印刷する場合も、この画面の印刷先でプリンターを選んでください（台帳の出力は日報ごとの印刷記録には残しません）。",
     warnings: built.warnings || []
   });

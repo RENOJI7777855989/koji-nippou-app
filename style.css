@@ -2282,3 +2282,5 @@ body.has-restore-banner .report-quick-bar { top: 64px; }
 .monthly-pdf-months { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow: auto; margin: 8px 0; }
 .monthly-pdf-month { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: bold; }
 .monthly-pdf-month input { width: 22px; height: 22px; }
+/* 印刷・PDF のダイアログの［← 戻る］（2026-11-29）: いちばん上に固定（プレビューの下までスクロールしなくても戻れる） */
+.dialog-back-btn { position: sticky; top: 0; z-index: 5; display: block; min-height: 44px; margin: 0 0 8px; padding: 6px 14px; font-size: 16px; font-weight: bold; background: #fff; color: #2b6cb0; border: 1px solid #9fb6d4; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,.08); }

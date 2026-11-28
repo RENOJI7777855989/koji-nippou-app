@@ -131,7 +131,7 @@ const openSite = async (page, siteId) => {
     await page.click("#monthlyPdfMakeBtn");
     await page.waitForFunction(() => /作成しました|作成できませんでした/.test(document.getElementById("monthlyPdfStatus").textContent), null, { timeout: 60000 });
     const t = (await page.textContent("#monthlyPdfStatus")) + (await page.textContent("#monthlyPdfWarnings"));
-    check("13. 会社指定様式が無い現場は、PDFを作らずに理由（会社指定様式が見つからない・［まとめて印刷］を使う）を出す", /作成できませんでした/.test(t) && /会社指定様式が見つからない/.test(t) && /まとめて印刷/.test(t) && await page.isHidden("#monthlyPdfSaveBtn"), t.slice(0, 160));
+    check("13. 会社指定様式が無い現場は、PDFを作らずに理由（会社指定様式が見つからない・［まとめて印刷］を使う）を出す", /作成できませんでした/.test(t) && /会社指定様式が見つからない/.test(t) && /まとめて紙に印刷/.test(t) && await page.isHidden("#monthlyPdfSaveBtn"), t.slice(0, 160));
     await ctx.close(); fs.rmSync(dir, { recursive: true, force: true });
   }
 

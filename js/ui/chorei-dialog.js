@@ -73,7 +73,7 @@ function updateProgress() {
     if (bState === "done") { billed++; sumBilling += Number(b.value); }
   }
   progressEl.innerHTML = rows.length
-    ? `<span class="chorei-total">合計: 今日の人数 <b>${sumCount}</b>人・請求人工 <b>${round2(sumBilling)}</b>人工</span><br>人数 入力済み ${filled}／${rows.length}行・請求人工 入力済み ${billed}／${rows.length}行（空欄は未入力のまま保存します。0は「0」と入力。請求人工は小数2桁まで）`
+    ? `<span class="chorei-total">合計: 今日の人数 <b>${sumCount}</b>人・請求人工 <b>${round2(sumBilling)}</b>人工</span><br>人数 入力済み ${filled}／${rows.length}行・請求人工 入力済み ${billed}／${rows.length}行（人数の空欄は未入力のまま保存します。請求人工は未入力の行に 0 を入れて開きます（［保存］で 0人工）。欄を空にすると未入力のまま。小数2桁まで）`
     : "";
 }
 
@@ -105,13 +105,15 @@ export async function openChoreiDialog({ site, date, reportId, sameDayCount = 1,
     if (!rows.length) {
       bodyEl.innerHTML = `<p class="chorei-note">この日の日報に業者が登録されていません。日報を開いて、業者名・工種を登録してください（業者名から工種を自動では決めません）。</p>${goForm("日報を開いて業者を登録する")}`;
     } else {
-      bodyEl.innerHTML = `${sameDayCount > 1 ? `<p class="chorei-note">この日の日報が${sameDayCount}件あります。最後に更新した日報（ダッシュボードに表示している日報）に入力します。</p>` : ""}
+      // 請求人工の初期値（2026-11-29。利用者の指定）: 未入力の行は欄に 0 を入れて開き、［保存］で 0人工として保存する（入力済みの値はそのまま）
+      const zeroRows = rows.filter(({ c }) => billingOf(c).trim() === "").length;
+      bodyEl.innerHTML = `${sameDayCount > 1 ? `<p class="chorei-note">この日の日報が${sameDayCount}件あります。最後に更新した日報（ダッシュボードに表示している日報）に入力します。</p>` : ""}${zeroRows ? `<p class="chorei-note chorei-zero-note">請求人工が未入力の行（${zeroRows}行）は 0 を入れています。［保存］で 0人工として保存します（違う値は打ち直してください）。</p>` : ""}
         <ol class="chorei-list">${rows.map(({ c, key }, i) => `
           <li class="chorei-row" data-key="${escapeHtml(key)}">
             <div class="chorei-who"><span class="chorei-vendor">${escapeHtml(c.companyName || "（業者名なし）")}</span>${bTag(c)}<span class="chorei-trade">${escapeHtml(c.occupation || "工種なし")}</span></div>
             <div class="chorei-plan">予定 ${isBlank(c.plannedWorkerCount) ? "未入力" : `${escapeHtml(c.plannedWorkerCount)}人`}</div>
             <label class="chorei-input">今日の人数<input type="text" class="chorei-count" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4" enterkeyhint="next" aria-label="${escapeHtml(`${bAria(c)}${c.companyName || ""} ${c.occupation || ""} の今日の実績人数`)}" value="${isBlank(c.actualWorkerCount) ? "" : escapeHtml(c.actualWorkerCount)}" data-orig="${isBlank(c.actualWorkerCount) ? "" : escapeHtml(String(c.actualWorkerCount).trim())}">人</label>
-            <label class="chorei-input chorei-input-billing">請求人工<input type="text" class="chorei-billing" inputmode="decimal" autocomplete="off" maxlength="7" enterkeyhint="${i === rows.length - 1 ? "done" : "next"}" aria-label="${escapeHtml(`${bAria(c)}${c.companyName || ""} ${c.occupation || ""} の請求人工`)}" value="${escapeHtml(billingOf(c))}" data-orig="${escapeHtml(billingOf(c))}">人工</label>
+            <label class="chorei-input chorei-input-billing">請求人工<input type="text" class="chorei-billing" inputmode="decimal" autocomplete="off" maxlength="7" enterkeyhint="${i === rows.length - 1 ? "done" : "next"}" aria-label="${escapeHtml(`${bAria(c)}${c.companyName || ""} ${c.occupation || ""} の請求人工`)}" value="${escapeHtml(billingOf(c).trim() === "" ? "0" : billingOf(c))}" data-orig="${escapeHtml(billingOf(c))}"${billingOf(c).trim() === "" ? ' data-default-zero="1"' : ""}>人工</label>
             <span class="chorei-state"></span>
             <span class="chorei-bstate"></span>
             <button type="button" class="secondary-btn chorei-next" data-next="${i}">${i === rows.length - 1 ? "最後" : "次へ"}</button>

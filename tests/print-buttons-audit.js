@@ -109,11 +109,11 @@ async function run(bt, bname, vp) {
   // ===== 現場詳細: まとめて出力 =====
   const openBulk = async () => { await page.goto(`${BASE}#/sites`); await page.goto(`${BASE}#/sites/${ids.site}`); await page.waitForSelector("#bulkPdfBtn", { state: "attached" }); await page.waitForFunction(() => document.querySelectorAll("#reportList li").length >= 1, null, { timeout: 20000 }); await page.evaluate(() => { document.getElementById("reportBulkPanel").open = true; }); };
   await openBulk();
-  await rec("現場詳細＞まとめて出力", "工事日報PDFを一括出力", async () => { await page.click("#bulkPdfBtn"); await dialogOpen("reportPrintDialog"); await page.click("#reportOnePageBtn"); await waitStatus("#reportPrintStatus"); }, async () => /作成しました/.test(await page.textContent("#reportPrintStatus")));
+  await rec("現場詳細＞まとめて出力", "工事日報PDF（一覧の日報を1つに）", async () => { await page.click("#bulkPdfBtn"); await dialogOpen("reportPrintDialog"); await page.click("#reportOnePageBtn"); await waitStatus("#reportPrintStatus"); }, async () => /作成しました/.test(await page.textContent("#reportPrintStatus")));
   await page.click("#reportPrintCloseBtn");
-  await rec("現場詳細＞まとめて出力", "まとめて印刷", async () => { await page.click("#bulkPrintBtn"); await dialogOpen("reportPrintDialog"); await page.click("#reportPrintOpenBtn"); }, async (g) => g.printed === 1);
+  await rec("現場詳細＞まとめて出力", "まとめて紙に印刷", async () => { await page.click("#bulkPrintBtn"); await dialogOpen("reportPrintDialog"); await page.click("#reportPrintOpenBtn"); }, async (g) => g.printed === 1);
   await page.click("#reportPrintCloseBtn");
-  await rec("現場詳細＞まとめて出力", "台帳を印刷・PDF", async () => { await page.click("#ledgerPrintBtn"); await dialogOpen("reportPrintDialog"); await page.waitForTimeout(1500); await page.click("#reportPrintOpenBtn"); }, async (g) => g.printed === 1);
+  await rec("現場詳細＞まとめて出力", "台帳PDF（台帳形式）", async () => { await page.click("#ledgerPrintBtn"); await dialogOpen("reportPrintDialog"); await page.waitForTimeout(1500); await page.click("#reportPrintOpenBtn"); }, async (g) => g.printed === 1);
   await page.click("#reportPrintCloseBtn");
   // 月別の工事日報PDF（2026-11-28 追加）
   if (await page.$("#monthlyPdfBtn")) {
@@ -144,6 +144,9 @@ async function run(bt, bname, vp) {
     if (await page.$$eval(".chorei-row", (rs) => rs.length) > 0) break;
     await page.evaluate(() => document.getElementById("choreiDialog").close()); await page.waitForTimeout(1000);
   }
+  // 請求人工が未入力の行は 0 を入れて開く（2026-11-29）ので、PDFの前に［保存］して開き直す
+  await page.click("#choreiSaveBtn"); await page.waitForFunction(() => !document.getElementById("choreiDialog").open); await page.waitForTimeout(300);
+  await page.click('#siteDashboard [data-action="chorei"]'); await dialogOpen("choreiDialog"); await page.waitForTimeout(500);
   await rec("朝礼入力", "業者別稼働・請求人工 PDF出力", async () => { await page.waitForSelector("#choreiPdfBtn", { state: "visible", timeout: 30000 }); await page.$eval("#choreiPdfBtn", (b) => b.scrollIntoView({ block: "center" })); await page.click("#choreiPdfBtn"); await dialogOpen("boardPdfDialog"); await waitStatus("#boardPdfStatus"); }, async () => /作成しました/.test(await page.textContent("#boardPdfStatus")));
   await rec("朝礼入力＞PDFのダイアログ", "印刷", async () => { await page.click("#boardPdfPrintBtn"); await dialogOpen("reportPrintDialog"); await page.click("#reportPrintOpenBtn"); }, async (g) => g.printed === 1);
   await page.click("#reportPrintCloseBtn");

@@ -119,7 +119,7 @@ async function runBrowser(bt, bname, errors) {
     await page.goto(`${BASE}#/sites/${ids.site}`); await page.waitForSelector("#bulkPdfBtn", { state: "attached" });
     await page.waitForFunction(() => document.querySelectorAll("#reportList li").length >= 2, null, { timeout: 15000 });
     await page.evaluate(() => { document.getElementById("reportBulkPanel").open = true; document.getElementById("bulkPdfBtn").scrollIntoView(); });
-    check(T("まとめて出力のPDFのボタンの名前は「工事日報PDFを一括出力」"), (await page.textContent("#bulkPdfBtn")).trim() === "工事日報PDFを一括出力");
+    check(T("まとめて出力のPDFのボタンの名前は「工事日報PDF（一覧の日報を1つに）」（2026-11-29: 月別PDFとの違いが分かる名前に）"), (await page.textContent("#bulkPdfBtn")).trim() === "工事日報PDF（一覧の日報を1つに）");
     await page.click("#bulkPdfBtn");
     await page.waitForFunction(() => document.getElementById("reportPrintDialog").open, null, { timeout: 15000 });
     await page.waitForTimeout(1000);
