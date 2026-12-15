@@ -154,7 +154,9 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   };
   const t = (x, ref) => x[ref]?.t || "";
   const x1 = await readX(r4b ? d1.id : d1.id, "d1.xlsx");
-  check("ケース1・30 03-2 通常作業: 社員（O50）2・計（O51）9＝現場作業員7＋監督/職員2・延労働時間（O52）72。業者の行（塗装工事O33＝3・鳶工事O7＝4）には混ぜない", t(x1, "M50") === "社員" && t(x1, "O50") === "2" && t(x1, "O51") === "9" && t(x1, "O52") === "72" && t(x1, "O33") === "3" && t(x1, "O7") === "4", JSON.stringify({ O50: t(x1, "O50"), O51: t(x1, "O51"), O52: t(x1, "O52"), O33: t(x1, "O33") }));
+  // 2026-11-29: 工種の行は上から詰める（行番号は決まっていない）ので、工種名から行を探す
+  const tO = (x, label) => { for (let r = 7; r <= 49; r++) if ((t(x, `M${r}`) || t(x, `N${r}`)) === label) return t(x, `O${r}`); return ""; };
+  check("ケース1・30 03-2 通常作業: 社員（O50）2・計（O51）9＝現場作業員7＋監督/職員2・延労働時間（O52）72。業者の行（塗装工事＝3・鳶工事＝4）には混ぜない", t(x1, "M50") === "社員" && t(x1, "O50") === "2" && t(x1, "O51") === "9" && t(x1, "O52") === "72" && tO(x1, "塗装工事") === "3" && tO(x1, "鳶工事") === "4", JSON.stringify({ O50: t(x1, "O50"), O51: t(x1, "O51"), O52: t(x1, "O52"), O33: t(x1, "O33") }));
   const x2 = await readX(r["02"].id, "d2.xlsx"), x3 = await readX(r["03"].id, "d3.xlsx"), x4 = await readX(r["04"].id, "d4.xlsx"), x5 = await readX(r["05"].id, "d5.xlsx"), x8 = await readX(ids.legacy, "d8.xlsx");
   check("ケース2 03-2 現場作業なし: 社員2・計2（業者の行は空）・社員の累計（P50）は 2＋2＝4", t(x2, "O50") === "2" && t(x2, "O51") === "2" && !t(x2, "O33") && t(x2, "P50") === "4", JSON.stringify({ O50: t(x2, "O50"), O51: t(x2, "O51"), P50: t(x2, "P50") }));
   check("ケース3 03-2 休工日: 社員・計は空（0人）・巡回点検の欄は斜線", !t(x3, "O50") && !t(x3, "O51") && x3.L7?.diag && x3.L39?.diag);
@@ -164,7 +166,7 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   // ケース6 請求人工を変えても03-2の実稼働人数は変わらない
   await page.evaluate(async (id) => { const { dbGet, dbPut } = await import("/js/db.js"); const r = await dbGet("reports", id); r.companies[0].billingManDays = "3.0"; await dbPut("reports", r); }, d1.id);
   const x1b = await readX(d1.id, "d1b.xlsx");
-  check("ケース6 請求人工 1.5→3.0 にしても03-2の社員2・計9・塗装工事3は変わらない（請求人工は書かない）", t(x1b, "O50") === "2" && t(x1b, "O51") === "9" && t(x1b, "O33") === "3" && !Object.values(x1b).some((c) => c.t === "3.0" || c.t === "1.5"));
+  check("ケース6 請求人工 1.5→3.0 にしても03-2の社員2・計9・塗装工事3は変わらない（請求人工は書かない）", t(x1b, "O50") === "2" && t(x1b, "O51") === "9" && tO(x1b, "塗装工事") === "3" && !Object.values(x1b).some((c) => c.t === "3.0" || c.t === "1.5"));
 
   // 台帳: 社員の当日・累計を頁ごとに。計・延労働時間（数式）に含まれる
   const [ld] = await Promise.all([page.waitForEvent("download"), page.evaluate(async (sid) => (await import("/js/reportPrint.js")).exportSiteLedgerExcel(sid), ids.siteId)]);

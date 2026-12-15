@@ -33,6 +33,7 @@ import { getLayoutProfile } from "../layoutProfiles.js";
 import "../layouts/index.js";
 import { cropSignatureToInk } from "../signatureCrop.js";
 import { findDirectorSealCell, sealPlacement, sealPngDataUrl } from "../directorSeal.js";
+import { flattenTradeGroups } from "../xlsxTradeGroups.js";
 
 /**
  * 会社様式の印刷のレイアウトの版（印刷ダイアログに表示する。iPad で新しい版が読み込まれているかを、印刷の前に確かめるため）。
@@ -454,6 +455,8 @@ async function render(model, mapping, companyProfile, template) {
   plan.cellWrites.forEach(({ cell, value, numeric }) => {
     sheetXml = setCellInSheetXml(sheetXml, cell, value, { numeric });
   });
+  // 稼動人数表の分類の縦の枠を1行ずつの枠にそろえる（Excel出力と同じ。xlsxTradeGroups.js）
+  if (plan.tradeFlatten) sheetXml = flattenTradeGroups(sheetXml, plan.tradeFlatten).sheetXml;
 
   let stylesXml = await readZipEntryText(zip, "xl/styles.xml");
   // 巡回点検の欄の斜線（Excel出力と同じ処理。休工日・作業なし・事務作業日で点検記録が無い日）

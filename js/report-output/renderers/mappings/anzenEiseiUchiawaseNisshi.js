@@ -106,8 +106,13 @@ export const ANZEN_EISEI_UCHIAWASE_NISSHI_MAPPING = {
     // 使っていない既存の工種名を空欄にして空き行に使う（2026-11-28。tradeAttendance.js の planTradeLayout）。
     // 分類（縦書き）の下の工種名は N 列（M は分類の結合）。分類の中の工種が1つも使われていなければ、分類ごと空欄にして N 列を空き行にする
     clearUnusedPresetLabels: true,
+    // 使っている既存の工種も上から詰める（2026-11-29。利用者の指定）。警備員だけは様式の行（49行目）のまま
+    compactPresetLabels: true,
+    keepPresetLabels: ["警備員"],
     subLabelColumn: "N",
-    groups: [{ label: "仮設工事", categoryRow: 7, rows: [7, 8, 9, 10] }, { label: "内装工事", categoryRow: 35, rows: [35, 36, 37, 38, 39] }],
+    groups: [{ label: "仮設工事", categoryRow: 7, rows: [7, 8, 9, 10], refRow: 11 }, { label: "内装工事", categoryRow: 35, rows: [35, 36, 37, 38, 39], refRow: 34 }],
+    // 分類の縦の枠（M7:M10・M35:M39）を外して、ほかの工種と同じ1行ずつの枠にする（2026-11-29。利用者の指定。書式は refRow の行を写す）
+    flattenGroups: true,
     totalRow: 51,
     laborHoursRow: 52,
     hoursPerPerson: 8

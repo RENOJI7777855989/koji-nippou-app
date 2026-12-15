@@ -24,6 +24,7 @@ import { expandRange } from "./xlsxAlign.js";
  */
 export function buildXlsxCellPlan(model, cfg) {
   const cellWrites = [];
+  let tradeFlatten = null; // 稼動人数表の分類の縦の枠を1行ずつにする（xlsxTradeGroups.js。1日分だけ。台帳は renderLedgerWorkbook.js）
   const images = [];
   const diagonalCells = []; // 斜線にするセル（巡回点検の欄。出力時に罫線として付ける。xlsxDiagonal.js）
   const warnings = [];
@@ -120,6 +121,7 @@ export function buildXlsxCellPlan(model, cfg) {
       const layout = planTradeLayout(trade, model.attendance.siteReports || model.attendance.historyReports || []);
       tradeCfg = layout.cfg;
       for (const cell of [...layout.clears, ...layout.categoryClears]) cellWrites.push({ cell, value: "", numeric: false });
+      tradeFlatten = layout.flattenGroups.length ? { groups: layout.flattenGroups, mainCol: trade.labelColumn, subCol: trade.subLabelColumn || "N" } : null;
     }
     const assignment = model.attendance.assignment || assignTradeRowsForDay(tradeCfg, { todayCompanies, historyReports: model.attendance.historyReports || [] });
     const r = buildTradeAttendanceWrites(tradeCfg, {
@@ -196,7 +198,7 @@ export function buildXlsxCellPlan(model, cfg) {
   const centerCells = (cfg.centerAlignRanges || []).flatMap(expandRange);
   const rightCells = (cfg.rightAlignRanges || []).flatMap(expandRange);
   const leftCells = (cfg.leftAlignRanges || []).flatMap(expandRange);
-  return { cellWrites, images, diagonalCells, centerCells, rightCells, leftCells, fitToPage: cfg.fitToPage || null, sheetName: cfg.sheetName, warnings };
+  return { cellWrites, images, diagonalCells, centerCells, rightCells, leftCells, fitToPage: cfg.fitToPage || null, sheetName: cfg.sheetName, warnings, tradeFlatten };
 }
 
 /**

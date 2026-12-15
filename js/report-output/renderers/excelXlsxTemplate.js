@@ -35,6 +35,7 @@ import { applyAlignmentPlan } from "../xlsxAlign.js";
 import { ANZEN_EISEI_UCHIAWASE_NISSHI_MAPPING } from "./mappings/anzenEiseiUchiawaseNisshi.js";
 import { getLayoutProfile } from "../layoutProfiles.js";
 import "../layouts/index.js";
+import { flattenTradeGroups } from "../xlsxTradeGroups.js";
 
 function letterToColIndex(letter) {
   return cellRefToRowCol(`${letter}1`).col;
@@ -78,6 +79,8 @@ async function render(model, mapping, companyProfile, template) {
   plan.cellWrites.forEach(({ cell, value, numeric }) => {
     sheetXml = setCellInSheetXml(sheetXml, cell, value, { numeric });
   });
+  // 稼動人数表の分類の縦の枠を1行ずつの枠にそろえる（2026-11-29。xlsxTradeGroups.js）
+  if (plan.tradeFlatten) sheetXml = flattenTradeGroups(sheetXml, plan.tradeFlatten).sheetXml;
 
   const modifications = new Map();
 

@@ -147,7 +147,7 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
     const tpl = await read((await getReportTemplate(t.templateId)).sourceFileBlob, "手書印刷用");
     const day = await read((await generateReportOutput({ reportId: ids.day3, format: "excel", templateId: t.templateId })).blob);
     const led = await read((await generateLedgerWorkbook({ siteId: ids.site, templateId: t.templateId })).blob);
-    const refs = ["J7", "J39", "N7", "M11", "M26", "N35", "O7", "P7", "O51", "P51", "O52", "P52", "L7", "A7", "B7", "C7", "D7", "I7", "M7", "I6", "M6", "O6"];
+    const refs = ["J7", "J39", "N7", "M11", "M26", "N35", "M35", "O7", "P7", "O51", "P51", "O52", "P52", "L7", "A7", "B7", "C7", "D7", "I7", "M7", "I6", "M6", "O6"];
     const html = (await generateReportOutput({ reportId: ids.day3, format: "pdf", pdfVariant: "company", templateId: t.templateId })).html;
     const ledTpl = await read((await getReportTemplate(t.templateId)).sourceFileBlob, "1～20"); // 原本の台帳シート
     return { ledTpl: Object.fromEntries(["L111", "A111", "B111"].map((r) => [r, ledTpl(r)])), tpl: Object.fromEntries(refs.map((r) => [r, tpl(r)])), day: Object.fromEntries(refs.map((r) => [r, day(r)])), led3: Object.fromEntries(["J111", "N111", "O111", "P155", "L111", "A111", "B111", "C111", "D111"].map((r) => [r, led(r)])), html };
@@ -155,9 +155,10 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   const centered = ["J7", "J39", "O7", "P7", "O51", "P51", "O52", "P52"];
   check("Excel（1日分）: 点検項目・人数・累計・計・延労働時間のセルが上下・左右とも中央", centered.every((r) => align.day[r].startsWith("center/center")), JSON.stringify(Object.fromEntries(centered.map((r) => [r, `${align.tpl[r]}→${align.day[r]}`]))));
   // 2026-11-01: 稼動人数表の職種（M・N列）は中央にせず、様式どおり左揃え（空き行 M26 に書いた職種も）
-  const tradeCells = ["N7", "M11", "M26", "N35"];
-  //   様式の配置が「標準」（N35 など。文字は左に表示される）のセルも、様式のまま
-  check("Excel（1日分）: 稼動人数表の職種のセルは様式どおり左揃え（「標準」を含む）", tradeCells.every((r) => align.day[r] === align.tpl[r] && /^(left|-)\/center/.test(align.day[r])), JSON.stringify(Object.fromEntries(tradeCells.map((r) => [r, `${align.tpl[r]}→${align.day[r]}`]))));
+  // 2026-11-29: 分類（仮設工事・内装工事）の縦の枠を外した行（7〜10・35〜39行目）は、すぐ下の普通の行（11・34行目）の書式を写すので、
+  //   工種名の M 列もほかの行と同じ左揃え（以前の N 列の「標準」ではなくなる）
+  const tradeCells = ["M11", "M26"];
+  check("Excel（1日分）: 稼動人数表の職種のセルは様式どおり左揃え・分類の縦の枠を外した行（M7・M35）もほかの行と同じ左揃え", tradeCells.every((r) => align.day[r] === align.tpl[r] && /^(left|-)\/center/.test(align.day[r])) && ["M7", "M35"].every((r) => align.day[r] === align.day.M11), JSON.stringify(Object.fromEntries([...tradeCells, "M7", "M35", "N7", "N35"].map((r) => [r, `${align.tpl[r]}→${align.day[r]}`]))));
   // 2026-10-26: 巡回点検の ○×（L列）・協力会社欄の予定・実績（C・D列）も中央。協力会社欄の職種（B列）は 2026-11-01 から左揃え（上下は中央）
   check("Excel（1日分）: ○×（L列）・予定・実績（C・D列）は中央、職種（B列）は左揃え", ["L7", "C7", "D7"].every((r) => align.day[r].startsWith("center/center")) && align.day.B7.startsWith("left/center"), JSON.stringify(Object.fromEntries(["L7", "B7", "C7", "D7"].map((r) => [r, `${align.tpl[r]}→${align.day[r]}`]))));
   check("Excel（1日分）: 協力会社名（A列）・分類の縦書き・見出しの配置は様式のまま", ["A7", "I7", "I6", "M6", "O6"].every((r) => align.day[r] === align.tpl[r]), JSON.stringify(Object.fromEntries(["A7", "I7", "M7"].map((r) => [r, `${align.tpl[r]}→${align.day[r]}`]))));

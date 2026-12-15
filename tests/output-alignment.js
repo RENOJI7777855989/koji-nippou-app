@@ -69,7 +69,7 @@ const MEASURE = (texts) => Object.fromEntries(texts.map((text) => [text, [...doc
       const align = (ref) => { const a = (/<alignment\b[^>]*>/.exec(xfs[sOf(ref)]) || [""])[0]; const g = (k) => (new RegExp(`\\s${k}="([^"]*)"`).exec(a) || [])[1] || "-"; return `${g("horizontal")}/${g("vertical")}${/textRotation/.test(a) ? "/縦" : ""}${/shrinkToFit="1"/.test(a) ? "/縮小" : ""}${/wrapText="1"/.test(a) ? "/折返" : ""}`; };
       const diag = (ref) => /diagonalDown="1"/.test(xfs[sOf(ref)]) || (() => { const bid = Number((/borderId="(\d+)"/.exec(xfs[sOf(ref)]) || [])[1] || 0); const b = [...(/<borders[^>]*>([\s\S]*?)<\/borders>/.exec(stylesXml)[1].matchAll(/<border\b[^>]*\/>|<border\b[^>]*>[\s\S]*?<\/border>/g))][bid]?.[0] || ""; return /diagonalDown="1"/.test(b); })();
       const struct = (s) => ["cols", "mergeCells", "pageSetup", "pageMargins", "rowBreaks", "colBreaks", "printOptions", "headerFooter"].map((k) => (new RegExp(`<${k}\\b[\\s\\S]*?(?:</${k}>|/>)`).exec(s) || [""])[0]).join("\n") + [...s.matchAll(/<row r="(\d+)"[^>]*?(?:\sht="([\d.]+)")?[^>]*>/g)].map((m) => `${m[1]}:${m[2] || ""}`).join(",");
-      return { text: (ref) => lay.cells.get(ref)?.text ?? "", align, rest, diag, struct: struct(sheetXml), xfCount: xfs.length, stylesXml };
+      return { text: (ref) => lay.cells.get(ref)?.text ?? "", align, rest, diag, struct: struct(sheetXml), xfCount: xfs.length, stylesXml, merges: [...sheetXml.matchAll(/<mergeCell ref="([^"]+)"/g)].map((m) => m[1]) };
     };
     const tplBlob = (await getReportTemplate(t.templateId)).sourceFileBlob;
     const tpl = await open(tplBlob, "手書印刷用"); const ledTpl = await open(tplBlob, "1～20");
@@ -86,11 +86,16 @@ const MEASURE = (texts) => Object.fromEntries(texts.map((text) => [text, [...doc
     const tx = xfsOf(tpl.stylesXml), ox = xfsOf(d1.stylesXml);
     return {
       tpl: pick(tpl, refs), d1: pick(d1, refs), d2: pick(d2, ["L7", "L39", "C7", "B7"]), led: pick(led, ledRefs), ledTpl: pick(ledTpl, ledRefs),
-      restDiff1: restSame(d1, tpl, refs), restDiffLed: restSame(led, ledTpl, ledRefs.filter((r) => !/^L(59)$/.test(r))),
+      // 2026-11-29: 分類（仮設工事・内装工事）の縦の枠を外した行（7〜10・35〜39行目）は、すぐ下の普通の行（11・34行目）の書式を写す。
+      //   それ以外のセルの配置以外の書式は様式のまま
+      restDiff1: restSame(d1, tpl, refs.filter((r) => !["M7", "N7"].includes(r))), restDiffLed: restSame(led, ledTpl, ledRefs.filter((r) => !/^L(59)$/.test(r) && !["M111", "N111"].includes(r))),
+      flatRest: d1.rest("M7") === d1.rest("M11") && d1.rest("N7") === d1.rest("N11") && d1.rest("M35") === d1.rest("M34") && led.rest("M111") === led.rest("M115") && led.rest("N111") === led.rest("N115"),
+      merges: (() => { const t0 = tpl.merges, o1 = d1.merges;
+        const removed = t0.filter((m) => !o1.includes(m)), added = o1.filter((m) => !t0.includes(m)); return { removed, added }; })(),
       d2diag: ["L7", "L20", "L39"].every((r) => d2.diag(r)), d2text: ["L7", "L39"].map((r) => d2.text(r)),
       vals: { L7: d1.text("L7"), L8: d1.text("L8"), B7: d1.text("B7"), C7: d1.text("C7"), D7: d1.text("D7"), A7: d1.text("A7") },
       // 印刷設定の「1ページに収める」（fitToWidth・fitToHeight）は従来から出力で付ける（mapping の fitToPage）。それ以外は様式のまま
-      structSame: [d1, d2].every((o) => o.struct.replace(/ fitToWidth="1" fitToHeight="1"/, "") === tpl.struct), xfAppendOnly: tx.every((v, i) => ox[i] === v) && ox.length >= tx.length,
+      structSame: [d1, d2].every((o) => o.struct.replace(/ fitToWidth="1" fitToHeight="1"/, "").replace(/<mergeCells\b[^>]*>(<mergeCell[^>]*\/>)?/, "") === tpl.struct.replace(/<mergeCells\b[^>]*>(<mergeCell[^>]*\/>)?/, "")), xfAppendOnly: tx.every((v, i) => ox[i] === v) && ox.length >= tx.length,
       pdf1: (await rp.buildReportPrintHtml(ids.d1)).html, pdf2: (await rp.buildReportPrintHtml(ids.d2)).html, ledHtml: (await rp.buildSiteLedgerPrintHtml(ids.site)).html
     };
   }, ids);
@@ -100,12 +105,14 @@ const MEASURE = (texts) => Object.fromEntries(texts.map((text) => [text, [...doc
   check("Excel（1日分）: ○×（L7〜L39）は上下・左右とも中央", ["L7", "L8", "L39"].every((r) => x.d1[r].startsWith("center/center")), JSON.stringify(["L7", "L8", "L39"].map((r) => `${r} ${x.tpl[r]}→${x.d1[r]}`)));
   check("Excel（1日分）: 予定・実績（C・D列。2社目以降の行も）は上下・左右とも中央", ["C7", "D7", "C33", "D33"].every((r) => x.d1[r].startsWith("center/center")), JSON.stringify(["C7", "D7", "C33", "D33"].map((r) => `${r} ${x.tpl[r]}→${x.d1[r]}`)));
   check("Excel（1日分）: 協力会社欄の職種（B列）は左揃え・上下は中央", ["B7", "B33"].every((r) => x.d1[r].startsWith("left/center")), JSON.stringify(["B7", "B33"].map((r) => `${r} ${x.tpl[r]}→${x.d1[r]}`)));
-  check("Excel（1日分）: 稼動人数表の職種（N7 鳶工事・M11 土工事）は様式どおり左揃え、縦書きの分類（M7 仮設工事）は様式どおり中央", ["N7", "M11"].every((r) => x.d1[r] === x.tpl[r] && x.d1[r].startsWith("left/center")) && x.d1.M7 === x.tpl.M7 && x.d1.M7.startsWith("center/center"), JSON.stringify(["N7", "M11", "M7"].map((r) => `${r} ${x.tpl[r]}→${x.d1[r]}`)));
+  check("Excel（1日分）: 稼動人数表の職種（M11）は様式どおり左揃え、分類の縦の枠を外した行（M7）もほかの行と同じ左揃え（縦書きの分類は無くなる）", x.d1.M11 === x.tpl.M11 && x.d1.M11.startsWith("left/center") && x.d1.M7 === x.d1.M11, JSON.stringify(["M11", "M7", "N7"].map((r) => `${r} ${x.tpl[r]}→${x.d1[r]}`)));
   check("Excel（1日分）: 対象外のセル（協力会社名・作業内容・注意事項・見出し・分類）は変えない、稼動人数表の人数（O列）は中央", ["A7", "E7", "G7", "I7", "L6", "B6", "C6", "D6"].every((r) => x.d1[r] === x.tpl[r]) && ["J7", "O7"].every((r) => x.d1[r].startsWith("center/center")), JSON.stringify(["A7", "E7", "G7", "I7", "B6"].map((r) => `${r} ${x.tpl[r]}→${x.d1[r]}`)));
   check("Excel（1日分）: 配置以外の書式（フォント・罫線・塗り・表示形式）は様式のまま", x.restDiff1.length === 0, x.restDiff1.join("・"));
-  check("Excel（1日分）: 列幅・行の高さ・結合・印刷設定（従来の1ページに収める指定のほか）・改頁は様式のまま、原本の書式は書き換えず足すだけ", x.structSame && x.xfAppendOnly);
+  check("Excel（1日分）: 列幅・行の高さ・印刷設定（従来の1ページに収める指定のほか）・改頁は様式のまま、原本の書式は書き換えず足すだけ", x.structSame && x.xfAppendOnly);
+  check("Excel（1日分）: 結合は、分類の縦の枠（M7:M10・M35:M39）を外して1行ずつ（M7:N7〜M10:N10・M35:N35〜M39:N39）にしたことだけが様式と違う", JSON.stringify(x.merges.removed.sort()) === JSON.stringify(["M35:M39", "M7:M10"]) && JSON.stringify(x.merges.added.sort()) === JSON.stringify(["M10:N10", "M35:N35", "M36:N36", "M37:N37", "M38:N38", "M39:N39", "M7:N7", "M8:N8", "M9:N9"]), JSON.stringify(x.merges));
+  check("Excel（1日分・台帳）: 分類の縦の枠を外した行の書式（罫線など）は、すぐ下の普通の行（11・34行目）と同じ", x.flatRest);
   check("Excel（休工日・点検の記録なし）: ○×の欄は斜線のまま（文字なし）で中央揃え", x.d2diag && x.d2text.every((t) => t === "") && ["L7", "L39"].every((r) => x.d2[r].startsWith("center/center")), JSON.stringify({ diag: x.d2diag, text: x.d2text, align: x.d2 }));
-  check("Excel（台帳）: 全頁の ○×・予定・実績が中央、協力会社欄の職種が左揃え、稼動人数表の職種は様式のまま（3日目の頁を含む）", ["L7", "L59", "L111", "L143", "C111", "D111", "M111"].every((r) => x.led[r].startsWith("center/center")) && ["B111", "B85"].every((r) => x.led[r].startsWith("left/center")) && ["N111", "M115"].every((r) => x.led[r] === x.ledTpl[r]), JSON.stringify({ out: x.led, 原本: x.ledTpl }));
+  check("Excel（台帳）: 全頁の ○×・予定・実績が中央、協力会社欄の職種が左揃え、稼動人数表の職種は様式のまま・分類の縦の枠を外した行（M111）もほかの行（M115）と同じ（3日目の頁を含む）", ["L7", "L59", "L111", "L143", "C111", "D111"].every((r) => x.led[r].startsWith("center/center")) && ["B111", "B85"].every((r) => x.led[r].startsWith("left/center")) && x.led.M115 === x.ledTpl.M115 && x.led.M111 === x.led.M115, JSON.stringify({ out: x.led, 原本: x.ledTpl }));
   check("Excel（台帳）: 協力会社名は変えない・縮小して全体を表示（shrinkToFit）など他の配置の指定は残す・配置以外の書式は様式のまま", x.led.A111 === x.ledTpl.A111 && /縮小/.test(x.led.B111) === /縮小/.test(x.ledTpl.B111) && /縮小/.test(x.led.L111) === /縮小/.test(x.ledTpl.L111) && x.restDiffLed.length === 0, JSON.stringify({ A: [x.ledTpl.A111, x.led.A111], B: [x.ledTpl.B111, x.led.B111], diff: x.restDiffLed }));
 
   // ---------- PDF（会社様式の印刷用HTML）・台帳の印刷：実際に描画した位置 ----------

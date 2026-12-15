@@ -88,11 +88,15 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   const [dl] = await Promise.all([page.waitForEvent("download"), page.evaluate(async (id) => { window.__w = (await (await import("/js/reportPrint.js")).exportReportExcel(id)).warnings; }, d2.id)]);
   const xf = path.join(dir, "d2.xlsx"); await dl.saveAs(xf);
   const x = (await readXlsx(xf)).cells;
-  check("Excel 稼動人数: 塗装→塗装工事の行（人数2・累計5）、とび→鳶工事の行（4・4）、警備→警備員の行（累計1）", x.O33 === "2" && x.P33 === "5" && x.O7 === "4" && x.P7 === "4" && !x.O49 && x.P49 === "1", JSON.stringify({ O33: x.O33, P33: x.P33, O7: x.O7, P7: x.P7, P49: x.P49 }));
-  check("人工 ケース6・7: 03-2には稼働人数だけ（足場 稼働4人・請求人工3.5 → 鳶工事の行に4。3.5はどのセルにも書かない）", x.O7 === "4" && !Object.values(x).some((v) => v.includes("3.5")), JSON.stringify({ O7: x.O7 }));
-  // 2026-11-28: 使っていない既存の工種名（土工事・杭打工事…）は空欄にして空き行に使う。様式に無い業種は一番上の空き行（11行目＝土工事だった行）へ
-  check("Excel 稼動人数: 様式に無い業種（植栽工事）は空き行（使っていない「土工事」を空欄にした11行目）に業種名つきで（人数2・累計6）", x.M11 === "植栽工事" && x.O11 === "2" && x.P11 === "6", JSON.stringify({ M11: x.M11, O11: x.O11, P11: x.P11 }));
-  check("Excel 稼動人数: 使っている既存の工種名（塗装工事・警備員・鳶工事と分類の仮設工事）は残し、使っていない工種名（杭打工事・墨出し・軽量下地と分類の内装工事）は空欄", x.M33 === "塗装工事" && x.M49 === "警備員" && x.N7 === "鳶工事" && x.M7 === "仮設工事" && !x.M12 && !x.N8 && !x.N35 && !x.M35, JSON.stringify({ M33: x.M33, M49: x.M49, N7: x.N7, M7: x.M7, M12: x.M12, N8: x.N8, N35: x.N35, M35: x.M35 }));
+  // 稼動人数表の工種の行（2026-11-29 から、警備員以外は上から詰めるので行番号は決まっていない）: 工種名から行を探す（off は台帳の頁のずれ）
+  const tradeRow = (c, label, off = 0) => { for (let r = 7; r <= 49; r++) { if ((c[`M${r + off}`] || c[`N${r + off}`] || "") === label) return { row: r, O: c[`O${r + off}`], P: c[`P${r + off}`] }; } return {}; };
+  const tradeLabels = (c, off = 0) => Array.from({ length: 43 }, (_, i) => i + 7).map((r) => c[`M${r + off}`] || c[`N${r + off}`] || "");
+  check("Excel 稼動人数: 塗装→塗装工事の行（人数2・累計5）、とび→鳶工事の行（4・4）、警備→警備員の行（49行目のまま・累計1）", tradeRow(x, "塗装工事").O === "2" && tradeRow(x, "塗装工事").P === "5" && tradeRow(x, "鳶工事").O === "4" && tradeRow(x, "鳶工事").P === "4" && tradeRow(x, "警備員").row === 49 && !x.O49 && x.P49 === "1", JSON.stringify({ 塗装: tradeRow(x, "塗装工事"), 鳶: tradeRow(x, "鳶工事"), 警備: tradeRow(x, "警備員") }));
+  check("人工 ケース6・7: 03-2には稼働人数だけ（足場 稼働4人・請求人工3.5 → 鳶工事の行に4。3.5はどのセルにも書かない）", tradeRow(x, "鳶工事").O === "4" && !Object.values(x).some((v) => v.includes("3.5")), JSON.stringify(tradeRow(x, "鳶工事")));
+  // 2026-11-29: 警備員以外の工種（様式にある塗装工事・鳶工事も、様式に無い植栽工事も）は 7行目から上に詰める。分類の縦の枠は外す
+  check("Excel 稼動人数: 様式に無い業種（植栽工事）も業種名つきで（人数2・累計6）", tradeRow(x, "植栽工事").O === "2" && tradeRow(x, "植栽工事").P === "6", JSON.stringify(tradeRow(x, "植栽工事")));
+  { const labs = tradeLabels(x); const used = labs.filter((l, i) => l && i + 7 !== 49);
+    check("Excel 稼動人数: 警備員以外の工種（塗装工事・鳶工事・植栽工事）は 7行目から空きなく上に詰める・警備員は49行目のまま・使っていない工種名と分類（仮設工事・内装工事）は空欄", used.length === 3 && labs.slice(0, 3).every(Boolean) && labs.slice(3).every((l, i) => !l || i + 10 === 49) && x.M49 === "警備員" && ["塗装工事", "鳶工事", "植栽工事"].every((l) => used.includes(l)) && !labs.includes("仮設工事") && !labs.includes("内装工事") && !labs.includes("杭打工事"), JSON.stringify(labs.filter(Boolean))); }
   const sup2 = d2.siteSupervisorNames?.filter(Boolean).length || 0;
   const todayTotal = 2 + 4 + 2 + sup2; const cumTotal = 8 + 1 + todayTotal;
   check(`Excel 稼動人数: 計（社員を含む ${todayTotal}・累計${cumTotal}）と延労働時間（計×8）`, x.O51 === String(todayTotal) && x.P51 === String(cumTotal) && x.O52 === String(todayTotal * 8) && x.P52 === String(cumTotal * 8), JSON.stringify({ O51: x.O51, P51: x.P51, O52: x.O52, P52: x.P52 }));
@@ -100,7 +104,7 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   check("Excel 本日の重点指示（41行目〜）・作業間の連絡・調整（47行目〜。6行を超えた分は最後の行に続ける）", x.A41 === "開口部の養生確認を徹底" && x.A42 === "重機作業時は誘導員を配置" && x.A47 === "午後は塗装と足場解体が同じ区画" && x.A52 === "6行目　7行目", JSON.stringify({ A41: x.A41, A47: x.A47, A52: x.A52 }));
   const [dl1] = await Promise.all([page.waitForEvent("download"), page.evaluate(async (id) => (await import("/js/reportPrint.js")).exportReportExcel(id), ids.d1)]);
   const xf1 = path.join(dir, "d1.xlsx"); await dl1.saveAs(xf1); const x1 = (await readXlsx(xf1)).cells;
-  check("Excel（1日目）: ＡＭに搬入「08:30 搬入 塗料 20缶」、ＰＭに搬出「15:00 搬出 残材」・中止「16:00 搬入 足場材（中止）」（ダッシュボードと同じ）・塗装工事3人", x1.A37?.startsWith("08:30 搬入 塗料 20缶") && x1.F37 === "15:00 搬出 残材" && x1.F38 === "16:00 搬入 足場材（中止）" && x1.O33 === "3" && x1.P33 === "3", JSON.stringify({ A37: x1.A37, F37: x1.F37, F38: x1.F38 }));
+  check("Excel（1日目）: ＡＭに搬入「08:30 搬入 塗料 20缶」、ＰＭに搬出「15:00 搬出 残材」・中止「16:00 搬入 足場材（中止）」（ダッシュボードと同じ）・塗装工事3人", x1.A37?.startsWith("08:30 搬入 塗料 20缶") && x1.F37 === "15:00 搬出 残材" && x1.F38 === "16:00 搬入 足場材（中止）" && tradeRow(x1, "塗装工事").O === "3" && tradeRow(x1, "塗装工事").P === "3", JSON.stringify({ A37: x1.A37, F37: x1.F37, F38: x1.F38 }));
 
   // ---- PDF（2日目）----
   const html = await page.evaluate(async (id) => (await (await import("/js/reportPrint.js")).buildReportPrintHtml(id)).html, d2.id);
@@ -114,8 +118,8 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   const [ldl] = await Promise.all([page.waitForEvent("download"), page.evaluate(async (sid) => (await import("/js/reportPrint.js")).exportSiteLedgerExcel(sid), ids.siteId)]);
   const lf = path.join(dir, "ledger.xlsx"); await ldl.saveAs(lf); const lg = (await readXlsx(lf)).cells;
   // 1日目＝1頁目（1〜52行）、2日目＝2頁目（53〜104行。同じ欄は +52行）
-  check("台帳: 1日目の頁に塗装工事3・植栽工事（空き行）4・警備員1、2日目の頁に塗装工事2・鳶工事4・植栽工事2", lg.O33 === "3" && lg.M11 === "植栽工事" && lg.O11 === "4" && lg.O49 === "1" && lg.O85 === "2" && lg.O59 === "4" && lg.O63 === "2" && lg.M63 === "植栽工事", JSON.stringify({ O33: lg.O33, M11: lg.M11, O11: lg.O11, O85: lg.O85, O59: lg.O59, O63: lg.O63, M63: lg.M63 }));
-  check("台帳: 累計・計・延労働時間は様式の数式で計算される（2日目の塗装累計5・植栽累計6）", lg.P85 === "5" && lg.P63 === "6" && Number(lg.O103) === todayTotal && Number(lg.O104) === todayTotal * 8, JSON.stringify({ P85: lg.P85, P63: lg.P63, O103: lg.O103, O104: lg.O104 }));
+  check("台帳: 1日目の頁に塗装工事3・植栽工事4・警備員1（49行目）、2日目の頁に塗装工事2・鳶工事4・植栽工事2（工種名は2日目の頁にも出る）", tradeRow(lg, "塗装工事").O === "3" && tradeRow(lg, "植栽工事").O === "4" && lg.O49 === "1" && tradeRow(lg, "塗装工事", 52).O === "2" && tradeRow(lg, "鳶工事", 52).O === "4" && tradeRow(lg, "植栽工事", 52).O === "2", JSON.stringify({ p1: tradeLabels(lg).filter(Boolean), p2: tradeLabels(lg, 52).filter(Boolean) }));
+  check("台帳: 累計・計・延労働時間は様式の数式で計算される（2日目の塗装累計5・植栽累計6）", tradeRow(lg, "塗装工事", 52).P === "5" && tradeRow(lg, "植栽工事", 52).P === "6" && Number(lg.O103) === todayTotal && Number(lg.O104) === todayTotal * 8, JSON.stringify({ 塗装: tradeRow(lg, "塗装工事", 52), 植栽: tradeRow(lg, "植栽工事", 52), O103: lg.O103, O104: lg.O104 }));
   check("台帳: 2日目の頁に資材・機材搬入・重点指示・連絡調整", lg.A89?.startsWith("07:30 搬入 鋼管") && lg.A93 === "開口部の養生確認を徹底" && lg.A99 === "午後は塗装と足場解体が同じ区画");
   const lhtml = await page.evaluate(async (sid) => (await (await import("/js/reportPrint.js")).buildSiteLedgerPrintHtml(sid)).html, ids.siteId);
   // 2026-10-26: 台帳の印刷は日報のPDFと同じく、文字を行の高さに固定した箱（div.xc。縦書きは xc-vert）に入れる
@@ -144,7 +148,7 @@ const check = (name, pass, detail = "") => { results.push(pass); console.log(`[$
   check("人工 ケース4: 請求人工を3.5→2に変更しても稼働人数（4人）・人工（4）は変わらない", d2b.companies[1].billingManDays === "2" && d2b.companies[1].actualWorkerCount === "4" && rowsB[1] === rows[1], rowsB[1]);
   const [dlB] = await Promise.all([page.waitForEvent("download"), page.evaluate(async (id) => (await import("/js/reportPrint.js")).exportReportExcel(id), d2.id)]);
   const xfB = path.join(dir, "d2b.xlsx"); await dlB.saveAs(xfB); const xB = (await readXlsx(xfB)).cells;
-  check("人工 ケース5: 請求人工・人工を変えても03-2の人数は変わらない（変更前と全セルが同じ・鳶工事4）", JSON.stringify(xB) === JSON.stringify(x) && xB.O7 === "4");
+  check("人工 ケース5: 請求人工・人工を変えても03-2の人数は変わらない（変更前と全セルが同じ・鳶工事4）", JSON.stringify(xB) === JSON.stringify(x) && tradeRow(xB, "鳶工事").O === "4");
   // 以前の版で「人工（請求用）」として保存した manDays は請求人工として読み、ダッシュボード・03-2には使わない
   const legacyId = await page.evaluate(async (sid) => {
     const { dbPut } = await import("/js/db.js"); const { stampNew } = await import("/js/utils.js");

@@ -181,7 +181,7 @@ const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
     const styleA = await oa.pkg.getText("xl/styles.xml"), styleB = await ob.pkg.getText("xl/styles.xml");
     return { ledgerSame, ledgerDiff, ledgerSheets: la.sheets.size, ledgerPages: la.res.pageCount, ledgerWarn: [la.res.warnings.length, lb.res.warnings.length], drawSame: JSON.stringify(drawA) === JSON.stringify(drawB), oneSame: oa.sheets.get("手書印刷用") === ob.sheets.get("手書印刷用"), styleSame: styleA === styleB };
   }, { a64: original.toString("base64"), b64: clean.toString("base64") });
-  check("10 同じ日報データから作った台帳出力（214日・全シート）は、原本から作った場合と完全に同一", eq.ledgerSame && eq.ledgerSheets === 11, `${eq.ledgerSheets}シート ${eq.ledgerPages}頁 ${eq.ledgerDiff.join(",")}`);
+  check("10 同じ日報データから作った台帳出力（214日・1枚のシート。2026-11-29 から全頁を1枚にまとめる）は、原本から作った場合と完全に同一", eq.ledgerSame && eq.ledgerSheets === 1, `${eq.ledgerSheets}シート ${eq.ledgerPages}頁 ${eq.ledgerDiff.join(",")}`);
   check("10 台帳の図形・1日分の出力（手書印刷用）・書式も原本から作った場合と同一", eq.drawSame && eq.oneSame && eq.styleSame, JSON.stringify([eq.drawSame, eq.oneSame, eq.styleSame]));
   check("コンソールエラー・ページエラーが無い", errors.length === 0, errors.slice(0, 2).join(" / "));
 

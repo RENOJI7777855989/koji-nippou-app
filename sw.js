@@ -16,7 +16,7 @@
    そのパスを追加すること（ビルド工程が無い方針のため手動管理）。
    ========================================================== */
 
-const CACHE_NAME = "koji-nippou-v85";
+const CACHE_NAME = "koji-nippou-v86";
 
 const PRECACHE_URLS = [
   "./assets/templates/manifest.json",
@@ -340,6 +340,8 @@ const PRECACHE_URLS = [
   "./js/billing/dailyBillingSheet.js",
   "./js/billing/vendorNames.js",
   "./js/reportMonthly.js",
+  "./js/report-output/xlsxTradeGroups.js",
+  "./js/report-output/ledger/mergeLedgerSheets.js",
   "./js/ui/monthly-pdf-dialog.js",
   "./js/billing/billingReconcile.js",
   "./js/billing/vendorMonthSheets.js",

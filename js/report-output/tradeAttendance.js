@@ -53,18 +53,27 @@ export function planTradeLayout(cfg, siteReports = []) {
   const groups = cfg.groups || [];
   const groupOf = (row) => groups.find((g) => g.rows.includes(row)) || null;
   const isUsed = (label) => used.has(normalizeTrade(label));
-  const groupUsed = new Map(groups.map((g) => [g, cfg.rows.some((x) => g.rows.includes(x.row) && isUsed(x.label))]));
+  // 上に詰める（2026-11-29。利用者の指定）: cfg.compactPresetLabels のとき、keepPresetLabels（03-2 は警備員）以外は、使っている既存の工種名も
+  // 元の行に残さず空欄にして、ほかの工種と一緒に上の行から詰める（行に書く名前は様式の名前＝labelOverrides。例: 日報の「塗装」→「塗装工事」）。
+  // 分類（仮設工事・内装工事）も空欄にして、その下の行も詰める先に使う
+  const compact = !!cfg.compactPresetLabels;
+  const keepSet = new Set((cfg.keepPresetLabels || []).map(normalizeTrade));
+  const stays = (x) => isUsed(x.label) && (!compact || keepSet.has(normalizeTrade(x.label)));
+  const groupUsed = new Map(groups.map((g) => [g, cfg.rows.some((x) => g.rows.includes(x.row) && stays(x))]));
   const kept = [];
   const clears = [];
   const clearedLabels = [];
+  const labelOverrides = {};
   const free = (cfg.freeRows || []).map((row) => ({ row, col: main }));
   for (const x of cfg.rows) {
-    if (isUsed(x.label)) { kept.push(x); continue; }
-    clearedLabels.push(x.label);
+    if (stays(x)) { kept.push(x); continue; }
+    if (isUsed(x.label)) labelOverrides[normalizeTrade(x.label)] = x.label; // 上に詰める既存の工種（様式の名前で書く）
+    else clearedLabels.push(x.label);
     const g = groupOf(x.row);
     if (g) {
       clears.push(`${sub}${x.row}`);
-      if (!groupUsed.get(g)) free.push({ row: x.row, col: sub });
+      // 分類の縦の枠を外す様式（cfg.flattenGroups）は、その行を M:N の1行の枠にするので工種名は M 列に書く
+      if (!groupUsed.get(g)) free.push({ row: x.row, col: cfg.flattenGroups ? main : sub });
     } else {
       clears.push(`${main}${x.row}`);
       if (sub !== main) clears.push(`${sub}${x.row}`);
@@ -77,10 +86,12 @@ export function planTradeLayout(cfg, siteReports = []) {
     if (groupUsed.get(g)) continue;
     categoryClears.push(`${main}${g.categoryRow}`);
     clearedCategories.push(g.label || "");
-    for (const row of g.rows) if (!cfg.rows.some((x) => x.row === row)) free.push({ row, col: sub }); // 分類の中のもともと空いている行（N10）
+    for (const row of g.rows) if (!cfg.rows.some((x) => x.row === row)) free.push({ row, col: cfg.flattenGroups ? main : sub }); // 分類の中のもともと空いている行（N10）
   }
+  // 縦の枠を外す分類（使っている工種が残らない分類だけ）。出力のシートXMLで結合と書式を付け替える（xlsxTradeGroups.js）
+  const flattenGroups = cfg.flattenGroups ? groups.filter((g) => !groupUsed.get(g)) : [];
   free.sort((a, b) => a.row - b.row);
-  return { cfg: { ...cfg, rows: kept, freeSlots: free }, clears, categoryClears, clearedLabels, clearedCategories, keptLabels: kept.map((x) => x.label) };
+  return { cfg: { ...cfg, rows: kept, freeSlots: free, labelOverrides }, clears, categoryClears, clearedLabels, clearedCategories, keptLabels: kept.map((x) => x.label), movedLabels: Object.values(labelOverrides), flattenGroups };
 }
 
 /** 業種名の比較用（全角半角・空白・末尾の「工事」「工」「員」「作業」をそろえる） */
@@ -110,7 +121,7 @@ export function assignTradeRows(cfg, reports) {
       if (!key || byTrade.has(key)) continue;
       const hit = fixed.get(key);
       if (hit) byTrade.set(key, { row: hit.row, label: hit.label, free: false });
-      else if (free.length) { const s = free.shift(); byTrade.set(key, { row: s.row, col: s.col, label, free: true }); }
+      else if (free.length) { const s = free.shift(); byTrade.set(key, { row: s.row, col: s.col, label: cfg.labelOverrides?.[key] || label, free: true }); }
       else if (!overflow.includes(label)) overflow.push(label);
     }
   }
@@ -131,7 +142,7 @@ export function assignTradeRowsForDay(cfg, { todayCompanies = [], historyReports
   for (const t of ordered) {
     const hit = fixed.get(t.tradeKey);
     if (hit) byTrade.set(t.tradeKey, { row: hit.row, label: hit.label, free: false });
-    else if (free.length) { const s = free.shift(); byTrade.set(t.tradeKey, { row: s.row, col: s.col, label: t.label, free: true }); }
+    else if (free.length) { const s = free.shift(); byTrade.set(t.tradeKey, { row: s.row, col: s.col, label: cfg.labelOverrides?.[t.tradeKey] || t.label, free: true }); }
     else overflow.push(t.label);
   }
   return { byTrade, overflow };

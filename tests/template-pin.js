@@ -145,10 +145,11 @@ const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
     const ss = parseSharedStringsXml(await pkg.getText("xl/sharedStrings.xml"));
     const last = readSheetCells(await pkg.getText(sheets[sheets.length - 1].path), ss);
     const wb = await pkg.getText("xl/workbook.xml");
-    return { lastG4: last.get("G" + (4 + 19 * 52))?.value, lastE7: last.get("E" + (7 + 19 * 52))?.value, area: [...wb.matchAll(/Print_Area" localSheetId="\d+">([^<]*)</g)].map((m) => m[1]).slice(-1)[0] };
+    // 2026-11-29: 台帳は1枚のシート。400頁目＝4＋399×52行目
+    return { lastG4: last.get("G" + (4 + 399 * 52))?.value, lastE7: last.get("E" + (7 + 399 * 52))?.value, area: [...wb.matchAll(/Print_Area" localSheetId="\d+">([^<]*)</g)].map((m) => m[1]).slice(-1)[0] };
   }, fs.readFileSync(ledgerFile).toString("base64"));
   const serial = (d) => Math.round((Date.parse(d + "T00:00:00Z") - Date.UTC(1899, 11, 30)) / 86400000);
-  check("⑩ 400日工事の台帳を第1版で全期間生成（20シート・最終日2027-05-05が400頁目・第2版の文言なし）", lg.v === 1 && lg.sheets.length === 20 && lg.sheets[19] === "381～400" && Number(lgPages.lastG4) === serial("2027-05-05"), `${lg.sheets.length}シート 最後=${lg.sheets[19]} G4=${lgPages.lastG4} ${lgPages.area}`);
+  check("⑩ 400日工事の台帳を第1版で全期間生成（1枚のシート「1～400」・最終日2027-05-05が400頁目・第2版の文言なし）", lg.v === 1 && lg.sheets.length === 1 && lg.sheets[0] === "1～400" && Number(lgPages.lastG4) === serial("2027-05-05") && lgPages.area === "'1～400'!$A$1:$P$20800", `${lg.sheets.length}シート ${lg.sheets[0]} G4=${lgPages.lastG4} ${lgPages.area}`);
   check("⑩ 180日を超えて追加したシートも第1版の構造・A3横", /paperSize="8"/.test(lg.pageSetup) && /landscape/.test(lg.pageSetup));
 
   // ===== ⑦ 現場Aを手動で第2版へ（違いを確認してから）=====

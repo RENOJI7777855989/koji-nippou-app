@@ -28,6 +28,8 @@ import { buildXlsxCellPlan } from "../xlsxCellPlan.js";
 import { applyDiagonalBorders } from "../xlsxDiagonal.js";
 import { applyAlignmentPlan, expandRange } from "../xlsxAlign.js";
 import { assignTradeRows, freeLabelWrites, planTradeLayout } from "../tradeAttendance.js";
+import { flattenTradeGroups } from "../xlsxTradeGroups.js";
+import { mergeLedgerSheets } from "./mergeLedgerSheets.js";
 import { attendanceBreakdown } from "../../dashboard/attendanceBreakdown.js";
 import {
   renderTemplateString,
@@ -260,7 +262,7 @@ export async function renderLedgerWorkbook({ templateBuffer, mapping, site, entr
         retargetClonedSheet(xml, { fromPrevName: sourcePrev, toPrevName: prevName, pageNumberShift: (k - sourceIndex) * profile.pagesPerSheet })
       );
       sheetNames.push(newName);
-      warnings.push(`工事期間が${profile.ledgerSheets.length * profile.pagesPerSheet}日を超えるため、台帳シート「${newName}」を追加しました（「${source}」を複製）。`);
+      // （2026-11-29 から最後に1枚のシートにまとめるので、シートを足したお知らせは出さない）
     }
   }
 
@@ -357,6 +359,16 @@ export async function renderLedgerWorkbook({ templateBuffer, mapping, site, entr
     }
   }
   if (tradeAssignment) writesBySheet.get(sheetNames[0]).push(...freeLabelWrites(tradeLayout.cfg, tradeAssignment));
+  // 分類の縦の枠を外す行（2026-11-29）: 2頁目以降の M 列は数式ではなく文字（分類の名前）なので、工種名を全頁に書く
+  const flatRows = new Set((tradeLayout?.flattenGroups || []).flatMap((g) => g.rows));
+  if (tradeAssignment && flatRows.size) {
+    const labels = freeLabelWrites(tradeLayout.cfg, tradeAssignment).filter((w) => flatRows.has(Number(w.cell.replace(/^[A-Z]+/, ""))));
+    sheetNames.forEach((name, k) => {
+      const list = writesBySheet.get(name) || [];
+      for (let p = 0; p < profile.pagesPerSheet; p++) if (k > 0 || p > 0) for (const w of labels) list.push({ ...w, cell: shiftRef(w.cell, p * profile.pageRows) });
+      writesBySheet.set(name, list);
+    });
+  }
   for (const { entry, sheetIndex, pageIndex } of placements) {
     const model = entry.model;
     const rowOffset = pageIndex * profile.pageRows;
@@ -443,6 +455,14 @@ export async function renderLedgerWorkbook({ templateBuffer, mapping, site, entr
     const { sheetXml, skippedFormulaCells } = writeCells(await pkg.getText(pathOf(name)), sharedStrings, writes);
     pkg.setText(pathOf(name), sheetXml);
     for (const ref of skippedFormulaCells) warnings.push(`「${name}」の${ref}は数式のセルのため書き込みませんでした（マッピングを確認してください）。`);
+  }
+  // 稼動人数表の分類の縦の枠を1行ずつの枠にそろえる（全シートの全頁。1日分の出力と同じ。xlsxTradeGroups.js）
+  if (tradeLayout?.flattenGroups?.length) {
+    const offsets = Array.from({ length: profile.pagesPerSheet }, (_, p) => p * profile.pageRows);
+    for (const name of sheetNames) {
+      const r = flattenTradeGroups(await pkg.getText(pathOf(name)), { groups: tradeLayout.flattenGroups, mainCol: pageCfgBase.tradeAttendance.labelColumn, subCol: pageCfgBase.tradeAttendance.subLabelColumn || "N", offsets });
+      pkg.setText(pathOf(name), r.sheetXml);
+    }
   }
   if (diagonalsBySheet.size) {
     let stylesXml = await pkg.getText("xl/styles.xml");
@@ -543,6 +563,13 @@ export async function renderLedgerWorkbook({ templateBuffer, mapping, site, entr
     await pkg.removeSheet(profile.formSheet.name);
     removedFormSheet = true;
   }
+
+  // 7-2. 台帳の全シート（20日分ごと）を1枚のシートにまとめる（2026-11-29。利用者の指定。mergeLedgerSheets.js）
+  const merged = await mergeLedgerSheets(pkg, {
+    sheetNames, pathOf, pageRows: profile.pageRows, pagesPerSheet: profile.pagesPerSheet, lastDayIndex,
+    firstCol: profile.firstCol, lastCol: profile.lastCol, separator: profile.separator || "～"
+  });
+  sheetNames.splice(0, sheetNames.length, merged.name);
 
   // 8. 残留情報の除去・開いたときに先頭の台帳シートを表示
   await pkg.setActiveSheet(sheetNames[0]);

@@ -95,9 +95,10 @@ const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
     }
     const out = {};
     for (const [key, { day, ref }] of Object.entries(probes)) {
-      const sheet = sheets[Math.floor(day / 20)];
+      // 2026-11-29: 台帳は1枚のシート（全頁を下へつなげる）。頁＝日（工事開始日からの日数）× 52行
+      const sheet = sheets.find((s) => cellsOf[s.name]);
       const m = /^([A-Z]+)(\d+)$/.exec(ref);
-      const c = sheet && cellsOf[sheet.name].get(`${m[1]}${Number(m[2]) + (day % 20) * 52}`);
+      const c = sheet && cellsOf[sheet.name].get(`${m[1]}${Number(m[2]) + day * 52}`);
       out[key] = c ? { v: c.value, f: !!c.formula } : null;
     }
     const workbook = await pkg.getText("xl/workbook.xml");
@@ -133,7 +134,7 @@ const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
   const r1 = await inspect(x1.b64, probes);
   const o = r1.out;
   check("1 画面の「台帳Excel」ボタンで台帳を1ファイル出力できる", x1.suggested.includes("台帳") && x1.suggested.includes(`${START}〜${END}`), `${x1.suggested}（${ms}ms）`);
-  check("1 7ヶ月（214日）で台帳シートが11枚に自動拡張される（180日の上限なし）", r1.sheetNames.length === 11 && r1.sheetNames[9] === "181～200" && r1.sheetNames[10] === "201～220", r1.sheetNames.join(","));
+  check("1 7ヶ月（214日）でも台帳は1枚のシート「1～214」に全日分（月・20日ごとにシートを分けない。180日の上限なし）", r1.sheetNames.length === 1 && r1.sheetNames[0] === "1～214", r1.sheetNames.join(","));
   check("1 様式シート（手書印刷用）は台帳から外れている", !r1.sheetNames.includes("手書印刷用"));
   check("1 他工事データ（別工事名・業者名・社内パス）が1つも残っていない", r1.leaks.length === 0, r1.leaks.slice(0, 5).join(","));
   check("2 起点: 工事名F2・作業日G4＝工事開始日・打合日E4＝前日", o.f2first.v === "台帳検証現場" && Number(o.g4first.v) === serial(START) && Number(o.e4first.v) === serial(START) - 1, JSON.stringify([o.f2first, o.g4first, o.e4first]));
@@ -146,7 +147,7 @@ const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
   check("5 社員累計P50は数式で、最終日の累計＝日報件数", o.p50last.f && Number(o.p50last.v) === expectedCum && Number(o.o50last.v) === 1, JSON.stringify([o.p50last, expectedCum]));
   check("2 巡回点検の○×が状況欄（L列）に入る", o.l10.v === "×" || o.l10.v === "○", JSON.stringify(o.l10));
   check("2 職長サインが台帳の図形として貼り付けられる", r1.hasSignature);
-  check("印刷範囲: 最後のシートは工事最終日の頁まで（201～220の14頁目）", r1.printAreas.some((a) => a.includes("201～220") && a.endsWith("$P$728")), r1.printAreas.slice(-1)[0]);
+  check("印刷範囲: 1枚のシートの1行目から工事最終日の頁（214頁目＝11128行目）まで", r1.printAreas.length === 1 && r1.printAreas[0] === "'1～214'!$A$1:$P$11128", r1.printAreas.join(" / "));
   check("原本テンプレートSHA-256が出力後も不変", sha(fs.readFileSync(TEMPLATE)) === H0 && (!ORIGINAL_SHA256 || H0 === ORIGINAL_SHA256));
 
   // ===== 4. 同じ期間を再出力 → 同一 =====

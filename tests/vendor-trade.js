@@ -108,7 +108,9 @@ const ROWS = [
   }, fs.readFileSync(xf).toString("base64"));
   const sheetRows = [7, 9, 11, 13, 15, 17].map((r) => `${x[`A${r}`]}|${x[`B${r}`]}|${x[`D${r}`]}`);
   check("12 03-2: 協力会社名（A列）と職種（B列）を行ごとに別々に書く（アオバ塗装工業3行・足場2社）", JSON.stringify(sheetRows) === JSON.stringify(expect), sheetRows.join(" / "));
-  check("12 03-2 稼動人数: 塗装工事の行＝アオバ塗装2＋エノキ2＝4、防水工事の行＝1（工種ごと。業者でまとめない）", x.O33 === "4" && x.O20 === "1", `O33=${x.O33} O20=${x.O20}`);
+  // 2026-11-29: 工種の行は上から詰める（行番号は決まっていない）ので、工種名から行を探す
+  const tradeO = (label) => { for (let r = 7; r <= 49; r++) if ((x[`M${r}`] || x[`N${r}`]) === label) return x[`O${r}`]; return undefined; };
+  check("12 03-2 稼動人数: 塗装工事の行＝アオバ塗装2＋エノキ2＝4、防水工事の行＝1（工種ごと。業者でまとめない）", tradeO("塗装工事") === "4" && tradeO("防水工事") === "1", `塗装工事=${tradeO("塗装工事")} 防水工事=${tradeO("防水工事")}`);
   // 空き行（2026-11-28 から、使っていない既存の工種名を空欄にした行も空き行。分類の下の行は N 列）
   const freeRows = Array.from({ length: 43 }, (_, i) => i + 7).map((r) => `${x[`M${r}`] || x[`N${r}`] || ""}:${x[`O${r}`] || ""}`).filter((v) => v !== ":");
   check("12 03-2 稼動人数: 様式に無い工種（外壁下地補修3・足場5＝イズミ足場3＋ウエノ2）は空き行に工種名つき", freeRows.includes("外壁下地補修:3") && freeRows.includes("足場:5"), freeRows.join(" / "));
